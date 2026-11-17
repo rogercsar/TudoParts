@@ -52,13 +52,18 @@ interface AdminPageProps {
   onToast: (msg: string) => void;
   onNavigate?: (view: string, param?: any) => void;
   onLogout?: () => void;
+  initialTab?: 'dashboard' | 'leads' | 'customers' | 'products' | 'orders' | 'settings' | 'users' | 'profile';
+  onTabChange?: (tab: string) => void;
 }
 
 const DEFAULT_ADMIN_AVATAR = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80';
 
-export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, onNavigate, onLogout }) => {
+export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, onNavigate, onLogout, initialTab, onTabChange }) => {
   const { showAlert, showConfirm } = useDialog();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'leads' | 'customers' | 'products' | 'orders' | 'settings' | 'users' | 'profile'>(() => {
+    if (initialTab && ['dashboard', 'leads', 'customers', 'products', 'orders', 'settings', 'users', 'profile'].includes(initialTab)) {
+      return initialTab;
+    }
     try {
       const savedTab = sessionStorage.getItem('tudoparts_admin_active_tab') as any;
       if (['dashboard', 'leads', 'customers', 'products', 'orders', 'settings', 'users', 'profile'].includes(savedTab)) {
@@ -67,6 +72,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     } catch {}
     return 'dashboard';
   });
+
+  const handleTabClick = (tab: 'dashboard' | 'leads' | 'customers' | 'products' | 'orders' | 'settings' | 'users' | 'profile') => {
+    setActiveTab(tab);
+    onTabChange?.(tab);
+  };
+
+  useEffect(() => {
+    if (initialTab && initialTab !== activeTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   useEffect(() => {
     try {
@@ -906,7 +922,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
 
         <nav className="p-4 space-y-1 flex-1 overflow-y-auto">
           <button
-            onClick={() => setActiveTab('dashboard')}
+            onClick={() => handleTabClick('dashboard')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'dashboard'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -917,7 +933,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
           </button>
 
           <button
-            onClick={() => setActiveTab('leads')}
+            onClick={() => handleTabClick('leads')}
             className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'leads'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -936,7 +952,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
           </button>
 
           <button
-            onClick={() => setActiveTab('customers')}
+            onClick={() => handleTabClick('customers')}
             className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'customers'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -955,7 +971,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
           </button>
 
           <button
-            onClick={() => setActiveTab('products')}
+            onClick={() => handleTabClick('products')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'products'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -966,7 +982,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
           </button>
 
           <button
-            onClick={() => setActiveTab('orders')}
+            onClick={() => handleTabClick('orders')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'orders'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -981,7 +997,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
           </div>
 
           <button
-            onClick={() => setActiveTab('settings')}
+            onClick={() => handleTabClick('settings')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'settings'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -992,7 +1008,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
           </button>
 
           <button
-            onClick={() => setActiveTab('users')}
+            onClick={() => handleTabClick('users')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'users'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -1003,7 +1019,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
           </button>
 
           <button
-            onClick={() => setActiveTab('profile')}
+            onClick={() => handleTabClick('profile')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'profile'
               ? 'gold-gradient text-black font-extrabold shadow-md shadow-[#d4af37]/20'
               : 'text-slate-400 hover:bg-[#16191f] hover:text-white'
@@ -1063,7 +1079,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
             {/* Perfil Operador do Sistema - Clicável */}
             <button
               type="button"
-              onClick={() => setActiveTab('profile')}
+              onClick={() => handleTabClick('profile')}
               title="Acessar Meu Perfil de Operador"
               className="flex items-center gap-2.5 pl-2.5 pr-2 py-1 rounded-xl border border-transparent hover:border-[#d4af37]/40 hover:bg-[#16191f] transition-all cursor-pointer text-left group"
             >
@@ -1163,7 +1179,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                     <div className="flex items-center justify-between mb-4">
                       <h2 className="font-display font-bold text-lg text-slate-900">Últimos Pré-Cadastros de Preços</h2>
                       <button
-                        onClick={() => setActiveTab('leads')}
+                        onClick={() => handleTabClick('leads')}
                         className="text-xs text-[#aa820a] font-bold hover:underline cursor-pointer"
                       >
                         Ver todos os leads →
@@ -2601,7 +2617,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
               {/* TAB MEU PERFIL DO USUÁRIO DO SISTEMA (ADMIN) */}
               {activeTab === 'profile' && (
                 <ProfilePage
-                  onBack={() => setActiveTab('dashboard')}
+                  onBack={() => handleTabClick('dashboard')}
                   onToast={onToast}
                   onNavigate={onNavigate}
                   backLabel="Voltar ao Dashboard"
