@@ -35,3 +35,4 @@ INSERT INTO usuarios (
 ON DUPLICATE KEY UPDATE 
   email = 'admin@tudopartsecia.com.br',
   atualizado_em = NOW();
+

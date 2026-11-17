@@ -22,6 +22,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenLeadModal }) =
             <img
               src="/logo.png"
               alt="Tudo Parts e Cia - O que não tem, a gente acha"
+              width="180"
+              height="54"
+              loading="lazy"
+              decoding="async"
               className="h-14 sm:h-16 w-auto object-contain hover:brightness-110 group-hover:scale-[1.02] transition-all"
             />
           </div>

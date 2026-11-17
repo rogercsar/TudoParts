@@ -39,7 +39,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenDetail,
           <img
             src={imagem}
             alt={product.nome}
+            width="240"
+            height="240"
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

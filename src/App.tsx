@@ -11,16 +11,18 @@ import { LeadModal } from './components/common/LeadModal';
 import { CustomerAuthModal } from './components/auth/CustomerAuthModal';
 import { Toast } from './components/common/Toast';
 import { StorePage } from './pages/StorePage';
-import { ProductDetailPage } from './pages/ProductDetailPage';
-import { CartPage } from './pages/CartPage';
-import { OrdersPage } from './pages/OrdersPage';
-import { ImportListPage } from './pages/ImportListPage';
-import { AdminPage } from './pages/AdminPage';
-import { AdminLoginPage } from './pages/AdminLoginPage';
-import { AboutPage } from './pages/AboutPage';
 import { MachineSearch } from './components/store/MachineSearchModal';
 import { CategoryGroup, User } from './types';
 import { api } from './services/api';
+
+// Code Splitting / Lazy Loading de páginas para desempenho máximo no Lighthouse
+const ProductDetailPage = React.lazy(() => import('./pages/ProductDetailPage').then(m => ({ default: m.ProductDetailPage })));
+const CartPage = React.lazy(() => import('./pages/CartPage').then(m => ({ default: m.CartPage })));
+const OrdersPage = React.lazy(() => import('./pages/OrdersPage').then(m => ({ default: m.OrdersPage })));
+const ImportListPage = React.lazy(() => import('./pages/ImportListPage').then(m => ({ default: m.ImportListPage })));
+const AdminPage = React.lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
+const AdminLoginPage = React.lazy(() => import('./pages/AdminLoginPage').then(m => ({ default: m.AdminLoginPage })));
+const AboutPage = React.lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
 
 type ViewMode = 'home' | 'catalog' | 'product' | 'cart' | 'orders' | 'import' | 'machine' | 'admin' | 'about';
 type AdminTab = 'dashboard' | 'leads' | 'customers' | 'products' | 'orders' | 'settings' | 'users' | 'profile';
@@ -393,98 +395,106 @@ const AppContent: React.FC = () => {
         onNavigate={handleNavigate}
       />
 
-      {/* Se estiver no Painel Admin, valida autenticação ou exibe Login de Operador */}
-      {currentView === 'admin' ? (
-        !adminSession ? (
-          <AdminLoginPage
-            onLoginSuccess={handleAdminLoginSuccess}
-            onBackToStore={() => handleNavigate('home')}
-          />
+      {/* Renderização com Suspense para carregamento sob demanda ultrarrápido */}
+      <React.Suspense fallback={
+        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-400">
+          <div className="w-8 h-8 border-2 border-[#d4af37] border-t-transparent rounded-full animate-spin"></div>
+          <span className="text-xs font-semibold">Carregando TudoParts...</span>
+        </div>
+      }>
+        {/* Se estiver no Painel Admin, valida autenticação ou exibe Login de Operador */}
+        {currentView === 'admin' ? (
+          !adminSession ? (
+            <AdminLoginPage
+              onLoginSuccess={handleAdminLoginSuccess}
+              onBackToStore={() => handleNavigate('home')}
+            />
+          ) : (
+            <AdminPage
+              onBackToStore={() => handleNavigate('home')}
+              onToast={showToast}
+              onNavigate={handleNavigate}
+              onLogout={handleAdminLogout}
+              initialTab={adminTab}
+              onTabChange={handleAdminTabChange}
+            />
+          )
         ) : (
-          <AdminPage
-            onBackToStore={() => handleNavigate('home')}
-            onToast={showToast}
-            onNavigate={handleNavigate}
-            onLogout={handleAdminLogout}
-            initialTab={adminTab}
-            onTabChange={handleAdminTabChange}
-          />
-        )
-      ) : (
-        <>
-          <TopNotice onNavigateAdmin={() => handleNavigate('admin')} />
-          <Header
-            onOpenDrawer={() => setDrawerOpen(true)}
-            onSearch={handleSearch}
-            onNavigate={handleNavigate}
-          />
+          <>
+            <TopNotice onNavigateAdmin={() => handleNavigate('admin')} />
+            <Header
+              onOpenDrawer={() => setDrawerOpen(true)}
+              onSearch={handleSearch}
+              onNavigate={handleNavigate}
+            />
 
-          <main className="flex-1">
-            {(currentView === 'home' || currentView === 'catalog') && (
-              <StorePage
-                viewMode={currentView}
-                categoryFilter={categoryFilter}
-                manufacturerFilter={manufacturerFilter}
-                modelFilter={modelFilter}
-                searchTerm={searchTerm}
-                orderFilter={orderFilter}
-                onOpenDetail={handleOpenProductDetail}
-                onOpenDrawer={() => setDrawerOpen(true)}
-                onNavigate={handleNavigate}
-                onToast={showToast}
-              />
-            )}
-
-            {currentView === 'product' && (
-              <ProductDetailPage
-                productCode={selectedProductCode}
-                onBack={() => handleNavigate('catalog')}
-                onToast={showToast}
-              />
-            )}
-
-            {currentView === 'cart' && (
-              <CartPage
-                onBack={() => handleNavigate('catalog')}
-                onNavigateOrders={() => handleNavigate('orders')}
-                onToast={showToast}
-              />
-            )}
-
-            {currentView === 'orders' && (
-              <OrdersPage
-                onBack={() => handleNavigate('catalog')}
-              />
-            )}
-
-            {currentView === 'import' && (
-              <ImportListPage
-                onBack={() => handleNavigate('catalog')}
-                onNavigateCart={() => handleNavigate('cart')}
-                onToast={showToast}
-              />
-            )}
-
-            {currentView === 'machine' && (
-              <div className="max-w-4xl mx-auto px-4 py-8">
-                <MachineSearch
-                  onSearchMachine={handleSelectMachine}
-                  onBack={() => handleNavigate('home')}
+            <main className="flex-1">
+              {(currentView === 'home' || currentView === 'catalog') && (
+                <StorePage
+                  viewMode={currentView}
+                  categoryFilter={categoryFilter}
+                  manufacturerFilter={manufacturerFilter}
+                  modelFilter={modelFilter}
+                  searchTerm={searchTerm}
+                  orderFilter={orderFilter}
+                  onOpenDetail={handleOpenProductDetail}
+                  onOpenDrawer={() => setDrawerOpen(true)}
+                  onNavigate={handleNavigate}
+                  onToast={showToast}
                 />
-              </div>
-            )}
+              )}
 
-            {currentView === 'about' && (
-              <AboutPage onNavigate={handleNavigate} />
-            )}
-          </main>
+              {currentView === 'product' && (
+                <ProductDetailPage
+                  productCode={selectedProductCode}
+                  onBack={() => handleNavigate('catalog')}
+                  onToast={showToast}
+                />
+              )}
 
-          <Footer
-            onNavigate={handleNavigate}
-            onOpenLeadModal={() => openLeadModal()}
-          />
-        </>
-      )}
+              {currentView === 'cart' && (
+                <CartPage
+                  onBack={() => handleNavigate('catalog')}
+                  onNavigateOrders={() => handleNavigate('orders')}
+                  onToast={showToast}
+                />
+              )}
+
+              {currentView === 'orders' && (
+                <OrdersPage
+                  onBack={() => handleNavigate('catalog')}
+                />
+              )}
+
+              {currentView === 'import' && (
+                <ImportListPage
+                  onBack={() => handleNavigate('catalog')}
+                  onNavigateCart={() => handleNavigate('cart')}
+                  onToast={showToast}
+                />
+              )}
+
+              {currentView === 'machine' && (
+                <div className="max-w-4xl mx-auto px-4 py-8">
+                  <MachineSearch
+                    onSearchMachine={handleSelectMachine}
+                    onBack={() => handleNavigate('home')}
+                  />
+                </div>
+              )}
+
+              {currentView === 'about' && (
+                <AboutPage onNavigate={handleNavigate} />
+              )}
+            </main>
+
+            <Footer
+              onNavigate={handleNavigate}
+              onOpenLeadModal={() => openLeadModal()}
+            />
+          </>
+        )}
+      </React.Suspense>
     </div>
   );
 };

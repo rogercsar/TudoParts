@@ -75,6 +75,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDrawer, onSearch, onNaviga
             <img
               src="/logo.png"
               alt="Tudo Parts e Cia - O que não tem, a gente acha"
+              width="160"
+              height="48"
+              fetchPriority="high"
+              decoding="async"
               className="h-10 sm:h-12 md:h-13 w-auto object-contain hover:brightness-110 group-hover:scale-[1.02] transition-all"
             />
           </div>
