@@ -16,10 +16,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState('');
+  const [imgError, setImgError] = useState(false);
   const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
     setLoading(true);
+    setImgError(false);
     api.getProductByCode(productCode)
       .then((d) => {
         setProduct(d.produto);
@@ -27,6 +29,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
           ? d.produto.fotos
           : (d.produto.imagem_url ? [d.produto.imagem_url] : []);
         setActivePhoto(fotosList[0] || '');
+        setImgError(false);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -81,8 +84,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
         {/* Galeria de Fotos (Até 3 Imagens) */}
         <div className="prod-gal">
           <div className="big">
-            {activePhoto ? (
-              <img id="prodBig" src={activePhoto} alt={product.nome} width="400" height="400" decoding="async" referrerPolicy="no-referrer" />
+            {activePhoto && !imgError ? (
+              <img
+                id="prodBig"
+                src={activePhoto}
+                alt={product.nome}
+                width="400"
+                height="400"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+              />
             ) : (
               <div className="text-xs font-bold text-slate-500 uppercase">Sem foto disponível</div>
             )}
@@ -96,10 +108,24 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
                   key={idx}
                   type="button"
                   className={activePhoto === f ? 'on' : ''}
-                  onClick={() => setActivePhoto(f)}
+                  onClick={() => {
+                    setActivePhoto(f);
+                    setImgError(false);
+                  }}
                   title={`Foto ${idx + 1}`}
                 >
-                  <img src={f} alt={`Ângulo ${idx + 1}`} width="80" height="80" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                  <img
+                    src={f}
+                    alt={`Ângulo ${idx + 1}`}
+                    width="80"
+                    height="80"
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLElement).style.display = 'none';
+                    }}
+                  />
                 </button>
               ))}
             </div>

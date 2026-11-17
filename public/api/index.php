@@ -103,6 +103,49 @@ function callSupabase($endpoint, $method = 'GET', $data = null) {
 }
 
 // ----------------------------------------------------
+// PROXY DE IMAGENS (Evita bloqueios de CORS e Hotlink de fornecedores externos)
+// ----------------------------------------------------
+if ($route === 'imagem' || $route === 'proxy-imagem') {
+    $imgUrl = isset($_GET['url']) ? trim($_GET['url']) : '';
+    if (empty($imgUrl) || !filter_var($imgUrl, FILTER_VALIDATE_URL)) {
+        http_response_code(400);
+        echo json_encode(['error' => 'URL de imagem inválida']);
+        exit;
+    }
+
+    $scheme = parse_url($imgUrl, PHP_URL_SCHEME);
+    if (!in_array(strtolower($scheme), ['http', 'https'])) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Protocolo não suportado']);
+        exit;
+    }
+
+    $ch = curl_init($imgUrl);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+    $imageData = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+
+    if ($httpCode === 200 && $imageData) {
+        header_remove("Content-Type");
+        header("Content-Type: " . ($contentType ?: 'image/jpeg'));
+        header("Cache-Control: public, max-age=604800, immutable");
+        header("Access-Control-Allow-Origin: *");
+        echo $imageData;
+        exit;
+    } else {
+        http_response_code($httpCode >= 400 ? $httpCode : 404);
+        echo json_encode(['error' => 'Imagem não encontrada ou inacessível no servidor de origem']);
+        exit;
+    }
+}
+
+// ----------------------------------------------------
 // STATUS DO SISTEMA E BANCO DE DADOS
 // ----------------------------------------------------
 if ($route === 'status' || $route === 'db-status') {
