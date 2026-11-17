@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { readDb, writeDb } = require('./data/db');
 const { createClient } = require('@supabase/supabase-js');
+const { testarConexaoOniPlus, sincronizarDadosOniPlus, enviarPedidoParaOniPlus } = require('./services/oniplus');
 
 // Conexão com Supabase no Servidor / Netlify Functions
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -650,36 +651,52 @@ app.get('/api/v1/oniplus/status', (req, res) => {
   res.json({ ok: true, oniplus });
 });
 
-app.post('/api/v1/oniplus/testar', (req, res) => {
+app.post('/api/v1/oniplus/testar', async (req, res) => {
   const { endpoint, api_key, filial_id } = req.body;
-  if (!api_key && !endpoint) {
-    return res.status(400).json({ ok: false, erro: "Informe a Chave de API / Token do OniPlus e o Endpoint." });
+  const db = readDb();
+  const oniConfig = {
+    ...(db.config?.oniplus || {}),
+    endpoint: endpoint || db.config?.oniplus?.endpoint,
+    api_key: api_key !== undefined ? api_key : db.config?.oniplus?.api_key,
+    filial_id: filial_id || db.config?.oniplus?.filial_id
+  };
+
+  if (!oniConfig.endpoint) {
+    return res.status(400).json({ ok: false, erro: "Informe o Endpoint / URL da API OniPlus." });
   }
 
-  setTimeout(() => {
-    res.json({
-      ok: true,
-      mensagem: `Comunicação estabelecida com sucesso com o ERP OniPlus! Filial ${filial_id || '01 - Várzea Grande'} conectada. Módulos de Estoque, Preços e Faturamento prontos para sincronização.`
-    });
-  }, 400);
+  try {
+    const resultado = await testarConexaoOniPlus(oniConfig);
+    res.json(resultado);
+  } catch (err) {
+    res.status(400).json({ ok: false, erro: err.message });
+  }
 });
 
-app.post('/api/v1/oniplus/sincronizar', (req, res) => {
+app.post('/api/v1/oniplus/sincronizar', async (req, res) => {
   const db = readDb();
-  const agora = new Date().toISOString();
-  const total = (db.produtos || []).length;
+  const oniConfig = db.config?.oniplus;
 
-  if (!db.config.oniplus) db.config.oniplus = {};
-  db.config.oniplus.ultima_sincronizacao = agora;
-  db.config.oniplus.total_sincronizados = total;
-  writeDb(db);
+  if (!oniConfig?.endpoint) {
+    return res.status(400).json({
+      ok: false,
+      erro: "Endpoint da API OniPlus não configurado. Acesse Configurações > ERP OniPlus para preencher."
+    });
+  }
 
-  res.json({
-    ok: true,
-    mensagem: `Sincronização concluída com o OniPlus! ${total} peças com saldo de estoque e tabela de preços conferidos com sucesso.`,
-    total_atualizados: total,
-    ultima_sincronizacao: agora
-  });
+  try {
+    const produtosAtuais = db.produtos || [];
+    const resultado = await sincronizarDadosOniPlus(oniConfig, produtosAtuais, supabase);
+
+    if (!db.config.oniplus) db.config.oniplus = {};
+    db.config.oniplus.ultima_sincronizacao = resultado.ultima_sincronizacao;
+    db.config.oniplus.total_sincronizados = produtosAtuais.length;
+    writeDb(db);
+
+    res.json(resultado);
+  } catch (err) {
+    res.status(500).json({ ok: false, erro: `Falha na sincronização: ${err.message}` });
+  }
 });
 
 // ==========================================
@@ -865,6 +882,18 @@ app.post('/api/v1/pedido', (req, res) => {
 
   writeDb(db);
 
+  // Transmissão automática do pedido para o ERP OniPlus
+  if (db.config?.oniplus?.ativo && db.config?.oniplus?.enviar_pedidos_auto) {
+    enviarPedidoParaOniPlus(db.config.oniplus, novoPedido)
+      .then(resOni => {
+        if (resOni.ok) {
+          novoPedido.oniplus_sincronizado = true;
+          writeDb(db);
+        }
+      })
+      .catch(err => console.warn('[OniPlus Auto Send]', err.message));
+  }
+
   res.json({
     ok: true,
     dav: davStr,
@@ -1021,6 +1050,18 @@ app.post('/api/v1/pedidos-manual', (req, res) => {
   });
 
   writeDb(db);
+
+  // Transmissão automática do pedido manual para o ERP OniPlus
+  if (db.config?.oniplus?.ativo && db.config?.oniplus?.enviar_pedidos_auto) {
+    enviarPedidoParaOniPlus(db.config.oniplus, novoPedido)
+      .then(resOni => {
+        if (resOni.ok) {
+          novoPedido.oniplus_sincronizado = true;
+          writeDb(db);
+        }
+      })
+      .catch(err => console.warn('[OniPlus Auto Send Manual]', err.message));
+  }
 
   res.json({
     ok: true,

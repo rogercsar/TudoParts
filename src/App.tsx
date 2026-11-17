@@ -26,7 +26,7 @@ type ViewMode = 'home' | 'catalog' | 'product' | 'cart' | 'orders' | 'import' | 
 
 function parseHashRoute(): { view: ViewMode; param?: string } {
   const hash = window.location.hash.replace(/^#\/?/, '').trim();
-  
+
   if (!hash) {
     try {
       const savedView = sessionStorage.getItem('tudoparts_current_view') as ViewMode | null;
@@ -34,7 +34,7 @@ function parseHashRoute(): { view: ViewMode; param?: string } {
       if (savedView && ['home', 'catalog', 'product', 'cart', 'orders', 'import', 'machine', 'admin', 'about'].includes(savedView)) {
         return { view: savedView, param: savedParam };
       }
-    } catch {}
+    } catch { }
     return { view: 'home' };
   }
 
@@ -71,7 +71,7 @@ function syncHashRoute(view: ViewMode, param?: string) {
     sessionStorage.setItem('tudoparts_current_view', view);
     if (param) sessionStorage.setItem('tudoparts_view_param', param);
     else sessionStorage.removeItem('tudoparts_view_param');
-  } catch {}
+  } catch { }
 }
 
 const AppContent: React.FC = () => {
@@ -101,7 +101,7 @@ const AppContent: React.FC = () => {
       if (token && userStr) {
         return { token, user: JSON.parse(userStr) };
       }
-    } catch {}
+    } catch { }
     return null;
   });
 
