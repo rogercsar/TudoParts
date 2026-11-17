@@ -1,0 +1,1219 @@
+{
+  "config": {
+    "nome_loja": "TudoParts - Peças & Componentes Industriais",
+    "razao_social": "TUDO PARTS E CIA LTDA",
+    "cnpj": "64.343.943/0001-08",
+    "inscricao_estadual": "14.166.156-9",
+    "bloquear_preco_sem_lead": true,
+    "whatsapp_comercial": "5565999116149",
+    "email_contato": "faturamento01@tudopartsecia.com.br",
+    "email_fiscal": "fiscal@tudopartsecia.com.br",
+    "telefone_fixo": "(65) 9911-6149 / (65) 99607-9865",
+    "endereco_retirada": "Av. Couto Magalhães, 2785, Centro Norte, Várzea Grande - MT, CEP 78110-400",
+    "cep_origem": "78110-400",
+    "frete": {
+      "provedor": "melhorenvio",
+      "ambiente": "sandbox",
+      "token_api": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.tudoparts_token_exemplo",
+      "cep_origem": "78110-400",
+      "prazo_adicional_dias": 1,
+      "margem_adicional_pct": 0,
+      "modalidades": {
+        "braspress": true,
+        "jadlog": true,
+        "azul_cargo": true,
+        "retirada_balcao": true
+      }
+    },
+    "pagamento": {
+      "provedor": "mercadopago",
+      "ambiente": "sandbox",
+      "public_key": "APP_USR-789012-345678-tudoparts_pk_exemplo",
+      "access_token": "APP_USR-789012-345678-tudoparts_secret_exemplo",
+      "chave_pix": "financeiro@tudoparts.com.br",
+      "tipo_chave_pix": "email",
+      "desconto_pix_pct": 5,
+      "dias_vencimento_boleto": 3,
+      "parcelas_sem_juros": 6,
+      "parcelas_maximas": 12
+    },
+    "tags_disponiveis": [
+      "SDLG",
+      "Pá Carregadeira",
+      "Linha Pesada",
+      "Motor Weichai",
+      "Transmissão",
+      "Sistema Hidráulico",
+      "Filtro",
+      "Sistema de Freio",
+      "Original",
+      "Pronta-Entrega MT",
+      "Peça de Desgaste"
+    ]
+  },
+  "usuarios": [
+    {
+      "id": "usr_admin",
+      "nome": "Administrador Geral",
+      "email": "admin@tudoparts.com.br",
+      "senha": "admin",
+      "cargo": "admin",
+      "ativo": true,
+      "avatar_url": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80",
+      "criado_em": "2026-11-01T10:00:00Z"
+    },
+    {
+      "id": "usr_comercial",
+      "nome": "Roberto Consultor de Vendas",
+      "email": "vendas@tudoparts.com.br",
+      "senha": "123",
+      "cargo": "vendedor",
+      "ativo": true,
+      "criado_em": "2026-11-05T14:30:00Z"
+    },
+    {
+      "id": "usr_estoque",
+      "nome": "Marcos Almoxarifado",
+      "email": "estoque@tudoparts.com.br",
+      "senha": "123",
+      "cargo": "estoque",
+      "ativo": true,
+      "criado_em": "2026-11-06T09:15:00Z"
+    }
+  ],
+  "clientes": [
+    {
+      "id": "cli_101",
+      "tipo_pessoa": "PJ",
+      "nome": "Construtora Horizonte do Sul Ltda",
+      "razao_social": "CONSTRUTORA HORIZONTE DO SUL LTDA",
+      "nome_fantasia": "Horizonte Obras & Pavimentação",
+      "documento": "18.334.901/0001-44",
+      "inscricao_estadual": "257.881.002",
+      "email": "compras@horizontesul.com.br",
+      "telefone": "(47) 3451-9900",
+      "whatsapp": "(47) 99123-8899",
+      "cep": "89219-600",
+      "endereco": "Av. das Indústrias",
+      "numero": "1400",
+      "complemento": "Distrito Industrial",
+      "bairro": "Zona Industrial Norte",
+      "cidade": "Joinville",
+      "uf": "SC",
+      "segmento": "Construção Civil & Terraplanagem",
+      "maquinas_frota": [
+        "SDLG LG936L",
+        "SDLG LG958L",
+        "Motor Weichai WD10"
+      ],
+      "total_pedidos": 3,
+      "total_gasto": 14280.5,
+      "ultimo_pedido_em": "2026-11-16T09:12:00Z",
+      "ativo": true,
+      "criado_em": "2026-10-10T08:00:00Z",
+      "senha": "123456"
+    },
+    {
+      "id": "cli_102",
+      "tipo_pessoa": "PJ",
+      "nome": "Mineração Vale do Aço S/A",
+      "razao_social": "MINERACAO VALE DO ACO S/A",
+      "nome_fantasia": "Vale do Aço Britas e Areia",
+      "documento": "29.882.110/0001-92",
+      "inscricao_estadual": "13.441.902-1",
+      "email": "suprimentos@mineracaovaledoaco.com.br",
+      "telefone": "(65) 3682-1020",
+      "whatsapp": "(65) 99611-3000",
+      "cep": "78110-000",
+      "endereco": "Rodovia BR-163 / BR-364",
+      "numero": "Km 18",
+      "complemento": "Usina 2",
+      "bairro": "Distrito Industrial",
+      "cidade": "Várzea Grande",
+      "uf": "MT",
+      "segmento": "Mineração & Agregados",
+      "maquinas_frota": [
+        "XCMG ZL50GN",
+        "LiuGong CLG856",
+        "Shantui SD16"
+      ],
+      "total_pedidos": 5,
+      "total_gasto": 38940,
+      "ultimo_pedido_em": "2026-11-14T16:40:00Z",
+      "ativo": true,
+      "criado_em": "2026-09-18T10:15:00Z",
+      "senha": "123456"
+    },
+    {
+      "id": "cli_103",
+      "tipo_pessoa": "PJ",
+      "nome": "Agropecuária Guimarães & Filhos",
+      "razao_social": "GUIMARAES & FILHOS AGROPECUARIA LTDA",
+      "nome_fantasia": "Fazenda Rio das Pedras",
+      "documento": "07.412.890/0001-33",
+      "inscricao_estadual": "14.992.100-8",
+      "email": "financeiro@fazendariodaspedras.com.br",
+      "telefone": "(65) 3045-8820",
+      "whatsapp": "(65) 99981-4455",
+      "cep": "78125-000",
+      "endereco": "Estrada da Guia",
+      "numero": "Km 12",
+      "complemento": "Sede Fazenda",
+      "bairro": "Zona Rural",
+      "cidade": "Cuiabá",
+      "uf": "MT",
+      "segmento": "Agronegócio / Grãos & Algodão",
+      "maquinas_frota": [
+        "SDLG LG936L",
+        "LiuGong CLG835",
+        "Motor Cummins 6CTA"
+      ],
+      "total_pedidos": 2,
+      "total_gasto": 9850,
+      "ultimo_pedido_em": "2026-11-15T11:20:00Z",
+      "ativo": true,
+      "criado_em": "2026-10-25T14:00:00Z",
+      "senha": "123456"
+    }
+  ],
+  "leads": [
+    {
+      "id": "lead_101",
+      "nome": "Carlos Eduardo Silveira",
+      "email": "carlos.silveira@terralog.com.br",
+      "telefone": "(47) 99822-4411",
+      "origem_produto": "PASTILHA DE FREIO CARREGADEIRA ZL20",
+      "status": "Novo",
+      "notas": "Interessado em cotação de 40 unidades para frota SDLG",
+      "criado_em": "2026-11-15T14:22:10Z"
+    },
+    {
+      "id": "lead_102",
+      "nome": "Marina Alcantara",
+      "email": "compras@mineracaovaledoaco.com.br",
+      "telefone": "(31) 98711-2099",
+      "origem_produto": "FILTRO COMBUSTIVEL PRIMARIO MOTOR WEICHAI",
+      "status": "Em Contato",
+      "notas": "Enviado catálogo completo via WhatsApp",
+      "criado_em": "2026-11-16T08:45:00Z"
+    },
+    {
+      "id": "lead_103",
+      "nome": "José Fernando Ramos",
+      "email": "jf.ramos@terraplenagemjf.com",
+      "telefone": "(19) 99344-8822",
+      "origem_produto": "KIT VEDACAO PINCA FREIO",
+      "status": "Convertido",
+      "notas": "Fechou pedido nº 45091",
+      "criado_em": "2026-11-14T11:05:30Z"
+    }
+  ],
+  "produtos": [
+    {
+      "id": "1469",
+      "codigo": "1469",
+      "part_number": "4120001739016",
+      "nome": "PASTILHA DE FREIO CARREGADEIRAS",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 29.45,
+      "estoque": 0,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1469/1469_1794628087_f66e9acd.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1469/1469_1794628087_f66e9acd.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "PASTILHA DE FREIO CARREGADEIRAS. Código original / OEM: 4120001739016. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1487",
+      "codigo": "1487",
+      "part_number": "75700440",
+      "nome": "PISTAO PINCA DE FREIO CARREGADEIRA ZL25/XCMG",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 27.85,
+      "estoque": 0,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1487/1487_1794628415_be66d500.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1487/1487_1794628415_be66d500.jpg"
+      ],
+      "maquinas": [
+        "XCMG"
+      ],
+      "fabricante": "XCMG",
+      "observacao_catalogo": "PISTAO PINCA DE FREIO CARREGADEIRA ZL25/XCMG. Código original / OEM: 75700440. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1481",
+      "codigo": "1481",
+      "part_number": "4120001739051",
+      "nome": "PISTAO PINCA DE FREIO CARREGADEIRA SDLG936/938",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 26.89,
+      "estoque": 528,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1481/1481.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1481/1481.jpg"
+      ],
+      "maquinas": [
+        "SDLG"
+      ],
+      "fabricante": "SDLG",
+      "observacao_catalogo": "PISTAO PINCA DE FREIO CARREGADEIRA SDLG936/938. Código original / OEM: 4120001739051. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1074",
+      "codigo": "1074",
+      "part_number": "92X103",
+      "nome": "PASTILHA DE FREIO - EIXO ZL20",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 21.35,
+      "estoque": 868,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1074/1074_1794619700_f7d0e612.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1074/1074_1794619700_f7d0e612.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "PASTILHA DE FREIO - EIXO ZL20. Código original / OEM: 92X103. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1283",
+      "codigo": "1283",
+      "part_number": "01012006",
+      "nome": "ROLETE DO PINO ENGRENAGEM PLANETARIA CUBO BRT",
+      "grupo": "EIXO & TRANSMISSAO",
+      "preco": 2.27,
+      "estoque": 1019,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/1283_1794624186_e8d3e6f8.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/1283_1794624186_e8d3e6f8.jpg"
+      ],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "ROLETE DO PINO ENGRENAGEM PLANETARIA CUBO BRT. Código original / OEM: 01012006. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2377",
+      "codigo": "2377",
+      "part_number": "4120001739003",
+      "nome": "KIT VEDACAO PARA PINCA FREIO SDLG 936/938 COM TRAVA",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 39.9,
+      "estoque": 5,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2377/2377_1794711211_05a09a62.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2377/2377_1794711211_05a09a62.jpg"
+      ],
+      "maquinas": [
+        "SDLG"
+      ],
+      "fabricante": "SDLG",
+      "observacao_catalogo": "KIT VEDACAO PARA PINCA FREIO SDLG 936/938 COM TRAVA. Código original / OEM: 4120001739003. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1057",
+      "codigo": "1057",
+      "part_number": "UC-206C",
+      "nome": "FILTRO COMBUSTIVEL PRIMARIO MOTOR WEICHAI DEUTZ",
+      "grupo": "FILTROS DE AR",
+      "preco": 52.81,
+      "estoque": 810,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1057/1057_1794619120_d2e23a87.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1057/1057_1794619120_d2e23a87.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "FILTRO COMBUSTIVEL PRIMARIO MOTOR WEICHAI DEUTZ. Código original / OEM: UC-206C. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1474",
+      "codigo": "1474",
+      "part_number": "4110000375003",
+      "nome": "PASTILHA DE FREIO CARREGADEIRAS ATE 2T",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 23.9,
+      "estoque": 499,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1474/1474.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1474/1474.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "PASTILHA DE FREIO CARREGADEIRAS ATE 2T. Código original / OEM: 4110000375003. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2097",
+      "codigo": "2097",
+      "part_number": "612600111743",
+      "nome": "FILTRO AR EXT/INT MOTOR WEICHAI DEUTZ",
+      "grupo": "FILTROS DE AR",
+      "preco": 159,
+      "estoque": 833,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2097/2097.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2097/2097.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "FILTRO AR EXT/INT MOTOR WEICHAI DEUTZ. Código original / OEM: 612600111743. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2024",
+      "codigo": "2024",
+      "part_number": "2024",
+      "nome": "PISTAO PINCA DE FREIO EIXO ZL20 CARREGADEIRA BRT15/20",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 25,
+      "estoque": 922,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2024/2024.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2024/2024.jpg"
+      ],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "PISTAO PINCA DE FREIO EIXO ZL20 CARREGADEIRA BRT15/20. Código original / OEM: 2024. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1053",
+      "codigo": "1053",
+      "part_number": "JX0818",
+      "nome": "FILTRO LUBRIFICANTE MOTOR WEICHAI DEUTZ",
+      "grupo": "SISTEMA DE LUBRIFICACAO",
+      "preco": 46.33,
+      "estoque": 580,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1053/1053_1794619101_97589101.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1053/1053_1794619101_97589101.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "FILTRO LUBRIFICANTE MOTOR WEICHAI DEUTZ. Código original / OEM: JX0818. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2179B",
+      "codigo": "2179B",
+      "part_number": "2179B",
+      "nome": "CILINDRO MESTRE CARREGADEIRAS BRT30/XCMG/SDLG",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 389,
+      "estoque": 785,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2179B/2179B_1794588167_9a863c6e.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2179B/2179B_1794588167_9a863c6e.jpg"
+      ],
+      "maquinas": [
+        "SDLG",
+        "XCMG",
+        "BRT"
+      ],
+      "fabricante": "SDLG",
+      "observacao_catalogo": "CILINDRO MESTRE CARREGADEIRAS BRT30/XCMG/SDLG. Código original / OEM: 2179B. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1769",
+      "codigo": "1769",
+      "part_number": "JX1008YN",
+      "nome": "FILTRO LUBRIFICANTE MOTOR YUNNEI",
+      "grupo": "SISTEMA DE LUBRIFICACAO",
+      "preco": 48.25,
+      "estoque": 165,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1769/1769.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1769/1769.jpg"
+      ],
+      "maquinas": [
+        "YUNNEI"
+      ],
+      "fabricante": "YUNNEI",
+      "observacao_catalogo": "FILTRO LUBRIFICANTE MOTOR YUNNEI. Código original / OEM: JX1008YN. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1485",
+      "codigo": "1485",
+      "part_number": "7200000176",
+      "nome": "ANEL GUARDA PO PINCA FREIO SDLG918",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 4.81,
+      "estoque": 9035,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1485/1485_1794628411_c06e68fd.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1485/1485_1794628411_c06e68fd.jpg"
+      ],
+      "maquinas": [
+        "SDLG"
+      ],
+      "fabricante": "SDLG",
+      "observacao_catalogo": "ANEL GUARDA PO PINCA FREIO SDLG918. Código original / OEM: 7200000176. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1002",
+      "codigo": "1002",
+      "part_number": "7200000184",
+      "nome": "ANEL DE VEDAÇÃO PISTAO PINCA FREIO SDLG918",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 6.16,
+      "estoque": 241,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1002/1002.Imagens.132343.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1002/1002.Imagens.132343.jpg"
+      ],
+      "maquinas": [
+        "SDLG"
+      ],
+      "fabricante": "SDLG",
+      "observacao_catalogo": "ANEL DE VEDAÇÃO PISTAO PINCA FREIO SDLG918. Código original / OEM: 7200000184. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1489",
+      "codigo": "1489",
+      "part_number": "75700438",
+      "nome": "ANEL GUARDA PO PINCA FREIO CARREGADEIRA BRT25/30/XCMG",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 5.67,
+      "estoque": 0,
+      "imagem_url": "",
+      "fotos": [],
+      "maquinas": [
+        "XCMG",
+        "BRT"
+      ],
+      "fabricante": "XCMG",
+      "observacao_catalogo": "ANEL GUARDA PO PINCA FREIO CARREGADEIRA BRT25/30/XCMG. Código original / OEM: 75700438. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1056A",
+      "codigo": "1056A",
+      "part_number": "1056A",
+      "nome": "FILTRO COMBUSTIVEL CARREGADEIRAS BRT15/20/23",
+      "grupo": "FILTROS DE AR",
+      "preco": 63.83,
+      "estoque": 3,
+      "imagem_url": "",
+      "fotos": [],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "FILTRO COMBUSTIVEL CARREGADEIRAS BRT15/20/23. Código original / OEM: 1056A. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "2720",
+      "codigo": "2720",
+      "part_number": "2720",
+      "nome": "KIT VEDACAO PARA PINCA FREIO PARA CARREGADEIRAS BRT15 BRT20",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 26.95,
+      "estoque": 701,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2720/2720.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2720/2720.jpg"
+      ],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "KIT VEDACAO PARA PINCA FREIO PARA CARREGADEIRAS BRT15 BRT20. Código original / OEM: 2720. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2221",
+      "codigo": "2221",
+      "part_number": "2221",
+      "nome": "CONDICIONADOR DE METAIS BRT 200ML",
+      "grupo": "FLUIDOS & QUIMICOS",
+      "preco": 99.5,
+      "estoque": 81,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2221/2221_1794708202_a6e2e7e1.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2221/2221_1794708202_a6e2e7e1.jpg"
+      ],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "CONDICIONADOR DE METAIS BRT 200ML. Código original / OEM: 2221. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "2956",
+      "codigo": "2956",
+      "part_number": "2956",
+      "nome": "ADITIVO ESTABILIZADOR DIESEL",
+      "grupo": "FLUIDOS & QUIMICOS",
+      "preco": 79.92,
+      "estoque": 107,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2956/2956.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2956/2956.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "ADITIVO ESTABILIZADOR DIESEL. Código original / OEM: 2956. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2204",
+      "codigo": "2204",
+      "part_number": "612600081294",
+      "nome": "FILTRO SEPARADOR COM COPO COMBUSTIVEL WEICHAI WP6EL",
+      "grupo": "FILTROS DE AR",
+      "preco": 94.25,
+      "estoque": 250,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2204/2204_1794707619_fce42651.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2204/2204_1794707619_fce42651.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "FILTRO SEPARADOR COM COPO COMBUSTIVEL WEICHAI WP6EL. Código original / OEM: 612600081294. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1480",
+      "codigo": "1480",
+      "part_number": "4120001827008",
+      "nome": "PISTAO PINCA DE FREIO CARREGADEIRA SDLG/XCMG",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 26.9,
+      "estoque": 304,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1480/1480_1794628387_e5717f65.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1480/1480_1794628387_e5717f65.jpg"
+      ],
+      "maquinas": [
+        "SDLG",
+        "XCMG"
+      ],
+      "fabricante": "SDLG",
+      "observacao_catalogo": "PISTAO PINCA DE FREIO CARREGADEIRA SDLG/XCMG. Código original / OEM: 4120001827008. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1420",
+      "codigo": "1420",
+      "part_number": "KL315S-TBI-GBO023",
+      "nome": "FILTRO TELA DA TRANSMISSAO KINGLITER BRT",
+      "grupo": "TRANSMISSAO & CONVERSOR",
+      "preco": 91.72,
+      "estoque": 183,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1420/1420_1794626912_666b06e4.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1420/1420_1794626912_666b06e4.jpg"
+      ],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "FILTRO TELA DA TRANSMISSAO KINGLITER BRT. Código original / OEM: KL315S-TBI-GBO023. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1059",
+      "codigo": "1059",
+      "part_number": "13067054",
+      "nome": "FILTRO SEPARADOR COMBUSTIVEL MOTOR TD226/WP6",
+      "grupo": "FILTROS DE AR",
+      "preco": 43.09,
+      "estoque": 292,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1059/1059_1794619129_c3d4d1d0.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1059/1059_1794619129_c3d4d1d0.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "FILTRO SEPARADOR COMBUSTIVEL MOTOR TD226/WP6. Código original / OEM: 13067054. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1863",
+      "codigo": "1863",
+      "part_number": "800060021",
+      "nome": "FILTRO RESPIRO DA TRANSMISSAO DA BRT15/20/23/25",
+      "grupo": "TRANSMISSAO & CONVERSOR",
+      "preco": 43.09,
+      "estoque": 187,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1863/1863_1794642512_83bb1191.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1863/1863_1794642512_83bb1191.jpg"
+      ],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "FILTRO RESPIRO DA TRANSMISSAO DA BRT15/20/23/25. Código original / OEM: 800060021. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2719",
+      "codigo": "2719",
+      "part_number": "2719",
+      "nome": "KIT VEDACAO PARA PINCA FREIO PARA CARREGADEIRAS XGMA/LIUGONG",
+      "grupo": "SISTEMA DE FREIOS",
+      "preco": 18.9,
+      "estoque": 521,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2719/2719.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2719/2719.jpg"
+      ],
+      "maquinas": [
+        "LIUGONG",
+        "XGMA"
+      ],
+      "fabricante": "LIUGONG",
+      "observacao_catalogo": "KIT VEDACAO PARA PINCA FREIO PARA CARREGADEIRAS XGMA/LIUGONG. Código original / OEM: 2719. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1056",
+      "codigo": "1056",
+      "part_number": "CX0708",
+      "nome": "FILTRO COMBUSTIVEL CARREGADEIRAS BRT15/20/23",
+      "grupo": "FILTROS DE AR",
+      "preco": 38.82,
+      "estoque": 993,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1056/1056.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1056/1056.jpg"
+      ],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "FILTRO COMBUSTIVEL CARREGADEIRAS BRT15/20/23. Código original / OEM: CX0708. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1769A",
+      "codigo": "1769A",
+      "part_number": "1769A",
+      "nome": "FILTRO LUBRIFICANTE MOTOR YUNNEI",
+      "grupo": "SISTEMA DE LUBRIFICACAO",
+      "preco": 118.69,
+      "estoque": 2,
+      "imagem_url": "",
+      "fotos": [],
+      "maquinas": [
+        "YUNNEI"
+      ],
+      "fabricante": "YUNNEI",
+      "observacao_catalogo": "FILTRO LUBRIFICANTE MOTOR YUNNEI. Código original / OEM: 1769A. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "2336",
+      "codigo": "2336",
+      "part_number": "12164698",
+      "nome": "TRAVA DE VALVULA MOTOR TD226/WP6",
+      "grupo": "MOTOR & COMPONENTES",
+      "preco": 6.42,
+      "estoque": 1528,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/2336_1788541311_555f1d51.png",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/2336_1788541311_555f1d51.png"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "TRAVA DE VALVULA MOTOR TD226/WP6. Código original / OEM: 12164698. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2095A",
+      "codigo": "2095A",
+      "part_number": "2095A",
+      "nome": "FILTRO AR EXTERNO MOTOR YUNNEI",
+      "grupo": "FILTROS DE AR",
+      "preco": 160,
+      "estoque": 3,
+      "imagem_url": "",
+      "fotos": [],
+      "maquinas": [
+        "YUNNEI"
+      ],
+      "fabricante": "YUNNEI",
+      "observacao_catalogo": "FILTRO AR EXTERNO MOTOR YUNNEI. Código original / OEM: 2095A. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1292",
+      "codigo": "1292",
+      "part_number": "01030033/01031008",
+      "nome": "PARAFUSO COM PORCA PRISIONEIRO DO CUBO DE RODA",
+      "grupo": "EIXO & TRANSMISSAO",
+      "preco": 37.69,
+      "estoque": 224,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/1292_1794624217_9589ab84.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/1292_1794624217_9589ab84.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "PARAFUSO COM PORCA PRISIONEIRO DO CUBO DE RODA. Código original / OEM: 01030033/01031008. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "1854A",
+      "codigo": "1854A",
+      "part_number": "1854A",
+      "nome": "PARAFUSO DA LAMINA DAS CARREGADEIRAS BRT20/23/25",
+      "grupo": "EIXO & TRANSMISSAO",
+      "preco": 26.89,
+      "estoque": 433,
+      "imagem_url": "",
+      "fotos": [],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "PARAFUSO DA LAMINA DAS CARREGADEIRAS BRT20/23/25. Código original / OEM: 1854A. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2148",
+      "codigo": "2148",
+      "part_number": "2148",
+      "nome": "FILTRO DE TRANSMISSAO BLINDADO PARA CARREGADEIRAS",
+      "grupo": "FILTROS DE AR",
+      "preco": 318.6,
+      "estoque": 573,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2148/2148_1794706996_9fc9dcaf.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2148/2148_1794706996_9fc9dcaf.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "FILTRO DE TRANSMISSAO BLINDADO PARA CARREGADEIRAS. Código original / OEM: 2148. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2035",
+      "codigo": "2035",
+      "part_number": "4120000452",
+      "nome": "TAMPA DO TANQUE COM FILTRO TELA PARA CARREGADEIRA",
+      "grupo": "FILTROS DE AR",
+      "preco": 91.69,
+      "estoque": 95,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2035/2035_1794704912_10705a77.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2035/2035_1794704912_10705a77.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "TAMPA DO TANQUE COM FILTRO TELA PARA CARREGADEIRA. Código original / OEM: 4120000452. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1764",
+      "codigo": "1764",
+      "part_number": "FF5327",
+      "nome": "FILTRO DE COMBUSTIVEL PRIMARIO",
+      "grupo": "FILTROS DE AR",
+      "preco": 45.04,
+      "estoque": 0,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1764/1764_1794634087_cdc5f9eb.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1764/1764_1794634087_cdc5f9eb.jpg"
+      ],
+      "maquinas": [
+        "Pás Carregadeiras Chinesas Multimarcas"
+      ],
+      "fabricante": "Pás Carregadeiras Chinesas Multimarcas",
+      "observacao_catalogo": "FILTRO DE COMBUSTIVEL PRIMARIO. Código original / OEM: FF5327. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1054",
+      "codigo": "1054",
+      "part_number": "1000447498",
+      "nome": "FILTRO COMBUSTIVEL WP6EL",
+      "grupo": "SISTEMA DE COMBUSTIVEL",
+      "preco": 84.25,
+      "estoque": 50,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1054/1054_1794619106_016f48f4.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1054/1054_1794619106_016f48f4.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "FILTRO COMBUSTIVEL WP6EL. Código original / OEM: 1000447498. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1543",
+      "codigo": "1543",
+      "part_number": "12159194",
+      "nome": "VARETA DE VALVULA MOTOR WEICHAI DEUTZ WP6",
+      "grupo": "MOTOR & COMPONENTES",
+      "preco": 20.41,
+      "estoque": 150,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1543/1543_1794629611_f8342aaf.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1543/1543_1794629611_f8342aaf.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "VARETA DE VALVULA MOTOR WEICHAI DEUTZ WP6. Código original / OEM: 12159194. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    },
+    {
+      "id": "2592",
+      "codigo": "2592",
+      "part_number": "860162259",
+      "nome": "FILTRO AR CONDICIONADO EXTERNO CABINE XCMG/LIUGONG",
+      "grupo": "FILTROS DE AR",
+      "preco": 38.9,
+      "estoque": 0,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2592/2592.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/2592/2592.jpg"
+      ],
+      "maquinas": [
+        "XCMG",
+        "LIUGONG",
+        "XGMA"
+      ],
+      "fabricante": "XCMG",
+      "observacao_catalogo": "FILTRO AR CONDICIONADO EXTERNO CABINE XCMG/LIUGONG. Código original / OEM: 860162259. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "2187A",
+      "codigo": "2187A",
+      "part_number": "2187A",
+      "nome": "PORCA PARAFUSO DENTE CARREGADEIRAS BRT20/23/25/30 E LAMINA BRT30",
+      "grupo": "EIXO & TRANSMISSAO",
+      "preco": 4.99,
+      "estoque": 61,
+      "imagem_url": "",
+      "fotos": [],
+      "maquinas": [
+        "BRT"
+      ],
+      "fabricante": "BRT",
+      "observacao_catalogo": "PORCA PARAFUSO DENTE CARREGADEIRAS BRT20/23/25/30 E LAMINA BRT30. Código original / OEM: 2187A. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": false
+    },
+    {
+      "id": "1980",
+      "codigo": "1980",
+      "part_number": "13023391",
+      "nome": "VEDADOR DE VALVULA MOTOR WEICHAI DEUTZ TD226/WP6",
+      "grupo": "MOTOR & COMPONENTES",
+      "preco": 7.75,
+      "estoque": 516,
+      "imagem_url": "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1980/1980_1794644327_24182310.jpg",
+      "fotos": [
+        "https://tms.orientepecas.com.br/uploads/catalogo/produtos/pecas/1980/1980_1794644327_24182310.jpg"
+      ],
+      "maquinas": [
+        "WEICHAI DEUTZ"
+      ],
+      "fabricante": "WEICHAI DEUTZ",
+      "observacao_catalogo": "VEDADOR DE VALVULA MOTOR WEICHAI DEUTZ TD226/WP6. Código original / OEM: 13023391. Peça de alto desempenho e durabilidade para pás carregadeiras e motores pesados.",
+      "ativo": true,
+      "mais_vendido": true
+    }
+  ],
+  "pedidos": [
+    {
+      "id": "9041",
+      "dav": "DAV-9041",
+      "criado_em": "2026-11-16T09:12:00Z",
+      "status": "em_separacao",
+      "status_rotulo": "Em Separação",
+      "vendedor": "Roberto Consultor",
+      "cliente": {
+        "nome": "Construtora Horizonte do Sul Ltda",
+        "cnpj": "18.334.901/0001-44",
+        "email": "suprimentos@horizontesul.com.br"
+      },
+      "frete": {
+        "tipo": "CIF",
+        "transportadora": "Braspress Express",
+        "valor": 142.5,
+        "prazo_dias": 3
+      },
+      "entrega": {
+        "nome": "Construtora Horizonte do Sul",
+        "cnpj": "18.334.901/0001-44",
+        "endereco": "Av. das Indústrias, 1400",
+        "cidade": "Joinville",
+        "uf": "SC",
+        "cep": "89219-600",
+        "contato": "Eng. Paulo Viana",
+        "telefone": "(47) 99123-8899"
+      },
+      "itens": [
+        {
+          "codigo": "1481",
+          "nome": "PISTÃO PINÇA DE FREIO CARREGADEIRA SDLG 936/938",
+          "quantidade": 10,
+          "valor_unitario": 26.89,
+          "valor_total": 268.9,
+          "imagem_url": "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=200&q=80"
+        },
+        {
+          "codigo": "2377",
+          "nome": "KIT VEDAÇÃO PARA PINÇA DE FREIO SDLG 936/938 COM TRAVA",
+          "quantidade": 5,
+          "valor_unitario": 39.9,
+          "valor_total": 199.5,
+          "imagem_url": "https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=200&q=80"
+        }
+      ],
+      "total": 468.4,
+      "qtd_itens": 15,
+      "observacao_nf": "Ordem de Compra OC-2026-9901. Entregar na portaria 2.",
+      "nf": null,
+      "rastreio": null,
+      "cancelamento": null,
+      "etapas": [
+        {
+          "rotulo": "Feito",
+          "atingida": true,
+          "em": "2026-11-16T09:12:00Z",
+          "status": "feito"
+        },
+        {
+          "rotulo": "Confirmado",
+          "atingida": true,
+          "em": "2026-11-16T09:20:00Z",
+          "status": "confirmado"
+        },
+        {
+          "rotulo": "Em separação",
+          "atingida": true,
+          "em": "2026-11-16T09:35:00Z",
+          "status": "em_separacao"
+        },
+        {
+          "rotulo": "Separado",
+          "atingida": false,
+          "em": null,
+          "status": "separado"
+        },
+        {
+          "rotulo": "Faturado",
+          "atingida": false,
+          "em": null,
+          "status": "faturado"
+        },
+        {
+          "rotulo": "Em transporte",
+          "atingida": false,
+          "em": null,
+          "status": "em_transporte"
+        },
+        {
+          "rotulo": "Entregue",
+          "atingida": false,
+          "em": null,
+          "status": "entregue"
+        }
+      ]
+    },
+    {
+      "id": "9038",
+      "dav": "DAV-9038",
+      "criado_em": "2026-11-14T15:20:00Z",
+      "status": "faturado",
+      "status_rotulo": "Faturado",
+      "vendedor": "Roberto Consultor",
+      "cliente": {
+        "nome": "Terraplanagem Vale do Itajaí",
+        "cnpj": "09.112.445/0001-88",
+        "email": "compras@terravale.com.br"
+      },
+      "frete": {
+        "tipo": "RETIRA",
+        "transportadora": "Retira pelo Próprio Cliente",
+        "valor": 0,
+        "prazo_dias": 0
+      },
+      "entrega": {
+        "nome": "Terraplanagem Vale do Itajaí",
+        "cnpj": "09.112.445/0001-88",
+        "endereco": "Retirada Balcão TudoParts Indaial",
+        "cidade": "Indaial",
+        "uf": "SC",
+        "cep": "89080-000",
+        "contato": "Motorista Valdir",
+        "telefone": "(47) 98844-3322"
+      },
+      "itens": [
+        {
+          "codigo": "2097",
+          "nome": "FILTRO AR EXTERNO/INTERNO MOTOR WEICHAI WD10",
+          "quantidade": 4,
+          "valor_unitario": 159,
+          "valor_total": 636,
+          "imagem_url": "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=200&q=80"
+        }
+      ],
+      "total": 636,
+      "qtd_itens": 4,
+      "observacao_nf": "Retirada autorizada para placa MKL-4490.",
+      "nf": {
+        "id": "nf_8849",
+        "numero": "8849",
+        "serie": "1",
+        "emissao": "2026-11-15",
+        "chave": "42261109112445000188550010000088491004598124",
+        "tem_xml": true
+      },
+      "rastreio": null,
+      "cancelamento": null,
+      "etapas": [
+        {
+          "rotulo": "Feito",
+          "atingida": true,
+          "em": "2026-11-14T15:20:00Z",
+          "status": "feito"
+        },
+        {
+          "rotulo": "Confirmado",
+          "atingida": true,
+          "em": "2026-11-14T15:35:00Z",
+          "status": "confirmado"
+        },
+        {
+          "rotulo": "Em separação",
+          "atingida": true,
+          "em": "2026-11-14T16:00:00Z",
+          "status": "em_separacao"
+        },
+        {
+          "rotulo": "Separado",
+          "atingida": true,
+          "em": "2026-11-14T17:10:00Z",
+          "status": "separado"
+        },
+        {
+          "rotulo": "Faturado",
+          "atingida": true,
+          "em": "2026-11-15T08:30:00Z",
+          "status": "faturado"
+        },
+        {
+          "rotulo": "Em transporte",
+          "atingida": false,
+          "em": null,
+          "status": "em_transporte"
+        },
+        {
+          "rotulo": "Entregue",
+          "atingida": false,
+          "em": null,
+          "status": "entregue"
+        }
+      ]
+    }
+  ],
+  "notificacoes": [
+    {
+      "id": "notif_1",
+      "titulo": "Pedido DAV-9041 em separação",
+      "mensagem": "Os itens do seu pedido foram encaminhados para a bancada de separação no almoxarifado.",
+      "criado_em": "2026-11-16T09:35:00Z",
+      "lida_em": "2026-11-16T16:34:24.260Z"
+    },
+    {
+      "id": "notif_2",
+      "titulo": "Nota Fiscal NF-8849 emitida",
+      "mensagem": "A nota fiscal do pedido DAV-9038 foi emitida com sucesso. DANFE e XML já disponíveis.",
+      "criado_em": "2026-11-15T08:31:00Z",
+      "lida_em": "2026-11-16T16:34:24.260Z"
+    }
+  ]
+}

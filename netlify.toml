@@ -1,0 +1,21 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["@supabase/supabase-js"]
+
+# Redireciona todas as chamadas de API para a Netlify Serverless Function
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+# Redireciona todas as rotas do frontend SPA (React) para o index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+

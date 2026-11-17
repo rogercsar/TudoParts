@@ -1,0 +1,302 @@
+@import "tailwindcss";
+@source "../index.html";
+@source "./**/*.{js,ts,jsx,tsx}";
+
+@theme {
+  --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --color-gold: #d4af37;
+  --color-gold-light: #f3d079;
+  --color-gold-dark: #aa820a;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar sutil e moderna */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d4af37;
+}
+
+/* Utilidades Visuais TudoParts */
+.no-scrollbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.no-scrollbar {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+
+.gold-gradient {
+  background: linear-gradient(135deg, #f6d37d 0%, #d4af37 50%, #997508 100%) !important;
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #f6d37d 0%, #d4af37 50%, #e2b73f 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gold-border-glow {
+  box-shadow: 0 0 20px rgba(212, 175, 55, 0.25);
+}
+
+.glass-panel {
+  background: rgba(22, 25, 31, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+/* ===== ESTILOS OFICIAIS DA TELA DE DETALHES DO PRODUTO (CARD BRANCO CLEAN) ===== */
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  color: #64748b;
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 20px;
+  padding: 0;
+  cursor: pointer;
+  transition: color .15s;
+}
+.voltar:hover { color: #aa820a; }
+.voltar svg { width: 16px; height: 16px; }
+
+.prod {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 36px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  padding: 32px;
+  box-shadow: 0 4px 25px rgba(0, 0, 0, 0.04);
+}
+@media (min-width: 960px) {
+  .prod {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.prod-gal .big {
+  aspect-ratio: 1/1;
+  background: #f8fafc;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+.prod-gal .big img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.prod-gal .thumbs {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.prod-gal .thumbs button {
+  width: 76px;
+  height: 76px;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  transition: all .15s;
+}
+.prod-gal .thumbs button.on, .prod-gal .thumbs button:hover {
+  border-color: #d4af37;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+  transform: scale(1.03);
+}
+.prod-gal .thumbs img { width: 100%; height: 100%; object-fit: cover; }
+
+.prod-det .pn {
+  font-size: 13px;
+  font-weight: 700;
+  color: #aa820a;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: .05em;
+}
+.prod-det h1 {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 6px 0 14px;
+  color: #0f172a;
+}
+.prod-secao { margin-top: 20px; }
+.prod-secao .sl {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #64748b;
+  margin-bottom: 8px;
+}
+.prod-secao .obs {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #334155;
+  background: #f8fafc;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  white-space: pre-line;
+}
+.prod-secao .obs.mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.disp-box {
+  display: inline-flex;
+  flex-direction: column;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 12px;
+  padding: 10px 18px;
+}
+.disp-box small {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #059669;
+}
+.disp-box b {
+  font-size: 20px;
+  color: #047857;
+  font-family: 'Bricolage Grotesque', sans-serif;
+}
+.disp-box.no {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+.disp-box.no small, .disp-box.no b { color: #64748b; }
+
+.prod-preco {
+  font-size: 32px;
+  font-weight: 800;
+  color: #0f172a;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  margin: 16px 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.prod-preco small {
+  font-size: 13px;
+  font-weight: 700;
+  color: #aa820a;
+  font-family: 'Manrope', sans-serif;
+}
+
+.medidas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+.medida {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+}
+.medida .ml { font-size: 10.5px; color: #64748b; text-transform: uppercase; font-weight: 600; }
+.medida .mv { font-weight: 700; font-size: 14px; margin-top: 3px; font-family: 'Bricolage Grotesque', sans-serif; color: #0f172a; }
+
+.compra {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+.stepper button {
+  width: 44px;
+  height: 48px;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .15s;
+}
+.stepper button:hover { background: #e2e8f0; color: #aa820a; }
+.stepper input {
+  width: 50px;
+  height: 48px;
+  border: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  outline: 0;
+  background: transparent;
+  color: #0f172a;
+}
+.btn-add {
+  flex: 1;
+  min-width: 220px;
+  border: 0;
+  background: linear-gradient(135deg, #f6d37d 0%, #d4af37 50%, #997508 100%);
+  color: #000;
+  font-weight: 800;
+  font-size: 15px;
+  border-radius: 999px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 10px 25px rgba(212, 175, 55, 0.25);
+  transition: all .2s;
+  cursor: pointer;
+}
+.btn-add:hover { filter: brightness(1.08); transform: translateY(-2px); }
+.btn-add:disabled { background: #e2e8f0; color: #94a3b8; box-shadow: none; cursor: not-allowed; }
+.btn-add svg { width: 18px; height: 18px; }
