@@ -826,18 +826,21 @@ if ($route === 'stats') {
                 ]
             ]);
             exit;
-        } catch (Exception $e) {}
+        } catch (Exception $e) {
+            error_log("Erro ao buscar stats do MySQL: " . $e->getMessage());
+        }
     }
 
+    // Fallback com valores zerados reais
     echo json_encode([
         'ok' => true,
         'stats' => [
-            'totalVendas' => 14850.00,
-            'totalPedidos' => 8,
-            'pedidosAndamento' => 2,
+            'totalVendas' => 0.00,
+            'totalPedidos' => 0,
+            'pedidosAndamento' => 0,
             'produtosAtivos' => 40,
-            'totalLeads' => 12,
-            'leadsNovos' => 3
+            'totalLeads' => 0,
+            'leadsNovos' => 0
         ]
     ]);
     exit;
