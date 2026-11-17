@@ -105,7 +105,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     return {
       id: 'usr_admin',
       nome: (savedName && savedName !== 'Administrador Geral') ? savedName : 'Roger César',
-      email: 'admin@tudoparts.com.br',
+      email: 'admin@tudopartsecia.com.br',
       cargo: 'admin',
       ativo: true,
       criado_em: '2026-11-01T10:00:00Z',

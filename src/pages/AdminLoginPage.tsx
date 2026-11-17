@@ -107,7 +107,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess, 
                   autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="operador@tudoparts.com.br"
+                  placeholder="admin@tudopartsecia.com.br"
                   className="w-full h-11 pl-10 pr-3.5 bg-[#0b0d10] border border-[#242932] rounded-xl text-white placeholder-slate-500 outline-none focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37]/30 transition-all"
                 />
               </div>

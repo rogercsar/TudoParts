@@ -50,7 +50,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [user, setUser] = useState<User>({
     id: 'usr_admin',
     nome: 'Roger César',
-    email: 'admin@tudoparts.com.br',
+    email: 'admin@tudopartsecia.com.br',
     cargo: 'admin',
     ativo: true,
     criado_em: '2026-11-01T10:00:00Z',
@@ -606,7 +606,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     required
                     value={user.email}
                     onChange={(e) => setUser({ ...user, email: e.target.value })}
-                    placeholder="admin@tudoparts.com.br"
+                    placeholder="admin@tudopartsecia.com.br"
                     className="w-full h-10 px-3 pl-9 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
                   />
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />

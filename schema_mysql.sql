@@ -192,11 +192,12 @@ CREATE TABLE IF NOT EXISTS config (
 -- Usuários Operadores
 INSERT INTO usuarios (id, nome, email, senha, cargo, avatar_url, departamento)
 VALUES 
-  ('usr_admin', 'Administrador Geral', 'admin@tudoparts.com.br', 'admin', 'admin', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80', 'Diretoria & Operações'),
-  ('usr_comercial', 'Roberto Consultor de Vendas', 'vendas@tudoparts.com.br', '123', 'vendedor', '', 'Comercial'),
-  ('usr_estoque', 'Marcos Almoxarifado', 'estoque@tudoparts.com.br', '123', 'estoque', '', 'Almoxarifado')
+  ('usr_admin', 'Administrador Geral', 'admin@tudopartsecia.com.br', 'admin', 'admin', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80', 'Diretoria & Operações'),
+  ('usr_comercial', 'Roberto Consultor de Vendas', 'vendas@tudopartsecia.com.br', '123', 'vendedor', '', 'Comercial'),
+  ('usr_estoque', 'Marcos Almoxarifado', 'estoque@tudopartsecia.com.br', '123', 'estoque', '', 'Almoxarifado')
 ON DUPLICATE KEY UPDATE
   nome = VALUES(nome),
+  email = VALUES(email),
   senha = VALUES(senha),
   cargo = VALUES(cargo);
 

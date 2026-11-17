@@ -373,11 +373,12 @@ CREATE POLICY "Acesso a notificações"
 INSERT INTO usuarios (
   id, nome, email, senha, cargo, avatar_url, telefone, departamento, cep, endereco, numero, complemento, bairro, cidade, uf, bio
 ) VALUES 
-  ('usr_admin', 'Administrador Geral', 'admin@tudoparts.com.br', 'admin', 'admin', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80', '', '', '', '', '', '', '', '', '', ''),
-  ('usr_comercial', 'Roberto Consultor de Vendas', 'vendas@tudoparts.com.br', '123', 'vendedor', '', '', '', '', '', '', '', '', '', '', ''),
-  ('usr_estoque', 'Marcos Almoxarifado', 'estoque@tudoparts.com.br', '123', 'estoque', '', '', '', '', '', '', '', '', '', '', '')
+  ('usr_admin', 'Administrador Geral', 'admin@tudopartsecia.com.br', 'admin', 'admin', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80', '', '', '', '', '', '', '', '', '', ''),
+  ('usr_comercial', 'Roberto Consultor de Vendas', 'vendas@tudopartsecia.com.br', '123', 'vendedor', '', '', '', '', '', '', '', '', '', '', ''),
+  ('usr_estoque', 'Marcos Almoxarifado', 'estoque@tudopartsecia.com.br', '123', 'estoque', '', '', '', '', '', '', '', '', '', '', '')
 ON CONFLICT (id) DO UPDATE SET
   nome = EXCLUDED.nome,
+  email = EXCLUDED.email,
   senha = EXCLUDED.senha,
   cargo = EXCLUDED.cargo,
   avatar_url = EXCLUDED.avatar_url,
