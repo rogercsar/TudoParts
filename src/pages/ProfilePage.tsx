@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { User } from '../types';
 import { api } from '../services/api';
+import { useDialog } from '../context/DialogContext';
 
 interface ProfilePageProps {
   onBack: () => void;
@@ -43,6 +44,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [uploading, setUploading] = useState(false);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [avatarImgError, setAvatarImgError] = useState(false);
+  const { showAlert, showConfirm } = useDialog();
 
   // Usuário do sistema
   const [user, setUser] = useState<User>({
@@ -124,12 +126,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Por favor, selecione um arquivo de imagem válido (JPG, PNG ou WEBP).');
+      showAlert({
+        title: 'Formato Não Suportado',
+        message: 'Por favor, selecione um arquivo de imagem válido (JPG, PNG ou WEBP).',
+        type: 'warning'
+      });
       return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      alert('A imagem deve ter no máximo 10MB.');
+      showAlert({
+        title: 'Arquivo Muito Grande',
+        message: 'A imagem deve ter no máximo 10MB.',
+        type: 'warning'
+      });
       return;
     }
 
@@ -176,7 +186,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       img.src = src;
     };
     reader.onerror = () => {
-      alert('Falha ao processar arquivo de imagem.');
+      showAlert({
+        title: 'Erro de Imagem',
+        message: 'Falha ao processar arquivo de imagem.',
+        type: 'error'
+      });
       setUploading(false);
     };
     reader.readAsDataURL(file);
@@ -199,7 +213,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     });
   };
 
-  const handleRemovePhoto = () => {
+  const handleRemovePhoto = async () => {
+    const ok = await showConfirm({
+      title: 'Remover Foto de Perfil',
+      message: 'Deseja realmente remover a foto do operador e retornar para o distintivo padrão?',
+      confirmText: 'Sim, remover',
+      isDanger: true
+    });
+    if (!ok) return;
+
     const updated = { ...user, avatar_url: '' };
     setUser(updated);
     setAvatarImgError(false);
@@ -215,7 +237,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const handleBuscarCep = async () => {
     const cepLimpo = (user.cep || '').replace(/\D/g, '');
     if (cepLimpo.length !== 8) {
-      alert('Informe um CEP válido com 8 dígitos.');
+      await showAlert({
+        title: 'CEP Inválido',
+        message: 'Informe um CEP válido com 8 dígitos numéricos.',
+        type: 'warning'
+      });
       return;
     }
 
@@ -224,7 +250,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       const res = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
       const data = await res.json();
       if (data.erro) {
-        alert('CEP não encontrado na base dos Correios.');
+        await showAlert({
+          title: 'CEP Não Localizado',
+          message: 'O CEP informado não foi encontrado na base dos Correios. Por favor, preencha os dados do endereço manualmente.',
+          type: 'info'
+        });
         return;
       }
 
@@ -237,7 +267,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       }));
       onToast(`Endereço preenchido: ${data.localidade} - ${data.uf}`);
     } catch {
-      alert('Erro ao buscar o CEP. Preencha os campos manualmente.');
+      await showAlert({
+        title: 'Falha na Consulta',
+        message: 'Não foi possível buscar o CEP automaticamente. Preencha os campos manualmente.',
+        type: 'warning'
+      });
     } finally {
       setBuscandoCep(false);
     }
@@ -247,21 +281,37 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user.nome.trim()) {
-      alert('O nome do operador é obrigatório.');
+      await showAlert({
+        title: 'Campo Obrigatório',
+        message: 'O nome do operador é obrigatório.',
+        type: 'warning'
+      });
       return;
     }
     if (!user.email.trim()) {
-      alert('O e-mail de acesso é obrigatório.');
+      await showAlert({
+        title: 'Campo Obrigatório',
+        message: 'O e-mail de acesso ao painel é obrigatório.',
+        type: 'warning'
+      });
       return;
     }
 
     if (novaSenha) {
       if (novaSenha.length < 4) {
-        alert('A nova senha deve ter pelo menos 4 caracteres.');
+        await showAlert({
+          title: 'Senha Muito Curta',
+          message: 'A nova senha deve ter pelo menos 4 caracteres.',
+          type: 'warning'
+        });
         return;
       }
       if (novaSenha !== confirmaNovaSenha) {
-        alert('A confirmação da nova senha não confere.');
+        await showAlert({
+          title: 'Confirmação Incorreta',
+          message: 'A confirmação da nova senha não confere com a senha digitada.',
+          type: 'error'
+        });
         return;
       }
     }
@@ -294,7 +344,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       setConfirmaNovaSenha('');
       onToast('Perfil do operador salvo com sucesso!');
     } catch (err: any) {
-      alert(`Erro ao salvar perfil: ${err.message}`);
+      await showAlert({
+        title: 'Erro ao Salvar Perfil',
+        message: err.message || 'Ocorreu um erro ao salvar as alterações do perfil.',
+        type: 'error'
+      });
     } finally {
       setSaving(false);
     }

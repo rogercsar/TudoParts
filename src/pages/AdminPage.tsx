@@ -45,6 +45,7 @@ import { api } from '../services/api';
 import { Lead, Product, Order, User, AppConfig, Customer } from '../types';
 import { ProfilePage } from './ProfilePage';
 import { OrderDetailPage } from './OrderDetailPage';
+import { useDialog } from '../context/DialogContext';
 
 interface AdminPageProps {
   onBackToStore: () => void;
@@ -56,6 +57,7 @@ interface AdminPageProps {
 const DEFAULT_ADMIN_AVATAR = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80';
 
 export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, onNavigate, onLogout }) => {
+  const { showAlert, showConfirm } = useDialog();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'leads' | 'customers' | 'products' | 'orders' | 'settings' | 'users' | 'profile'>('dashboard');
 
   // Operador do Sistema Logado no Painel
@@ -235,12 +237,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       setEditingCustomer(null);
       loadCustomers();
     } catch (err: any) {
-      alert(`Erro ao salvar cliente: ${err.message}`);
+      await showAlert({
+        title: 'Erro ao Salvar Cliente',
+        message: err.message || 'Não foi possível salvar os dados do cliente.',
+        type: 'error'
+      });
     }
   };
 
   const handleDeleteCustomer = async (id: string) => {
-    if (!confirm('Deseja realmente remover este cliente do cadastro?')) return;
+    const ok = await showConfirm({
+      title: 'Remover Cliente',
+      message: 'Deseja realmente remover este cliente do cadastro?',
+      confirmText: 'Remover',
+      isDanger: true
+    });
+    if (!ok) return;
     try {
       await api.deleteCustomer(id);
       onToast('Cliente removido.');
@@ -249,7 +261,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
         setSelectedCustomerForView(null);
       }
     } catch (err: any) {
-      alert(`Erro ao excluir cliente: ${err.message}`);
+      await showAlert({
+        title: 'Erro ao Excluir Cliente',
+        message: err.message || 'Não foi possível remover o cliente.',
+        type: 'error'
+      });
     }
   };
 
@@ -257,7 +273,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     if (!editingCustomer?.cep) return;
     const limpo = editingCustomer.cep.replace(/\D/g, '');
     if (limpo.length !== 8) {
-      alert('Informe um CEP válido com 8 dígitos.');
+      await showAlert({
+        title: 'CEP Inválido',
+        message: 'Informe um CEP válido com 8 dígitos.',
+        type: 'warning'
+      });
       return;
     }
     setBuscandoCepCliente(true);
@@ -274,10 +294,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
         }));
         onToast(`Endereço localizado: ${d.localidade} - ${d.uf}`);
       } else {
-        alert('CEP não localizado na base dos Correios.');
+        await showAlert({
+          title: 'CEP Não Localizado',
+          message: 'CEP não localizado na base dos Correios.',
+          type: 'warning'
+        });
       }
     } catch {
-      alert('Erro ao buscar o CEP.');
+      await showAlert({
+        title: 'Erro de Consulta',
+        message: 'Erro ao buscar o CEP nos Correios. Verifique a conexão.',
+        type: 'error'
+      });
     } finally {
       setBuscandoCepCliente(false);
     }
@@ -338,7 +366,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   };
 
   const handleDeleteLead = async (id: string) => {
-    if (!confirm('Deseja excluir este lead?')) return;
+    const ok = await showConfirm({
+      title: 'Excluir Lead',
+      message: 'Deseja realmente excluir este lead de orçamento?',
+      confirmText: 'Excluir Lead',
+      isDanger: true
+    });
+    if (!ok) return;
     try {
       await api.deleteLead(id);
       onToast('Lead excluído.');
@@ -363,12 +397,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       setEditingProduct(null);
       loadProducts();
     } catch (err: any) {
-      alert(err.message);
+      await showAlert({
+        title: 'Erro ao Salvar Peça',
+        message: err.message || 'Não foi possível salvar o cadastro da peça.',
+        type: 'error'
+      });
     }
   };
 
   const handleDeleteProduct = async (code: string) => {
-    if (!confirm(`Deseja excluir a peça CÓD ${code}?`)) return;
+    const ok = await showConfirm({
+      title: 'Excluir Peça',
+      message: `Deseja realmente excluir a peça CÓD ${code}?`,
+      confirmText: 'Excluir Peça',
+      isDanger: true
+    });
+    if (!ok) return;
     try {
       await api.deleteProduct(code);
       onToast('Peça excluída.');
@@ -392,13 +436,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       await api.updateConfig(config);
       onToast('Configurações e integrações de API salvas!');
     } catch (err: any) {
-      alert(err.message);
+      await showAlert({
+        title: 'Erro ao Salvar Configurações',
+        message: err.message || 'Falha ao salvar as configurações.',
+        type: 'error'
+      });
     }
   };
 
   const handleTestFreight = async () => {
     if (!config?.frete?.token_api) {
-      alert('Informe o Token da API de Frete para testar.');
+      await showAlert({
+        title: 'Token Ausente',
+        message: 'Informe o Token da API de Frete para testar a integração.',
+        type: 'warning'
+      });
       return;
     }
     setTestingFreight(true);
@@ -419,7 +471,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
 
   const handleTestPayment = async () => {
     if (!config?.pagamento?.access_token && !config?.pagamento?.public_key) {
-      alert('Informe as credenciais da API de pagamento.');
+      await showAlert({
+        title: 'Credenciais Ausentes',
+        message: 'Informe as credenciais da API de pagamento para testar.',
+        type: 'warning'
+      });
       return;
     }
     setTestingPayment(true);
@@ -440,7 +496,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
 
   const handleTestOniPlus = async () => {
     if (!config?.oniplus?.endpoint) {
-      alert('Informe o endpoint da API do ERP OniPlus.');
+      await showAlert({
+        title: 'Endpoint Ausente',
+        message: 'Informe o endpoint da API do ERP OniPlus para testar.',
+        type: 'warning'
+      });
       return;
     }
     setTestingOniPlus(true);
@@ -478,7 +538,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
 
     const filesArray = Array.from(files).filter(f => f.type.startsWith('image/')).slice(0, 3);
     if (filesArray.length === 0) {
-      alert('Selecione arquivos de imagem válidos (JPG, PNG, WebP).');
+      await showAlert({
+        title: 'Formato Não Suportado',
+        message: 'Selecione arquivos de imagem válidos (JPG, PNG, WebP).',
+        type: 'warning'
+      });
       return;
     }
 
@@ -501,7 +565,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       }));
       onToast(`${filesArray.length} imagem(ns) carregada(s) com sucesso!`);
     } catch (err: any) {
-      alert(`Falha no envio de imagens: ${err.message}`);
+      await showAlert({
+        title: 'Falha no Envio de Imagens',
+        message: err.message || 'Erro ao carregar as imagens da peça.',
+        type: 'error'
+      });
     } finally {
       setUploadingImage(false);
       e.target.value = '';
@@ -513,7 +581,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Selecione um arquivo de imagem válido (JPG, PNG, WebP).');
+      await showAlert({
+        title: 'Formato Não Suportado',
+        message: 'Selecione um arquivo de imagem válido (JPG, PNG, WebP).',
+        type: 'warning'
+      });
       return;
     }
 
@@ -533,7 +605,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
         onToast(`Foto ${slotIdx + 1} enviada com sucesso!`);
       }
     } catch (err: any) {
-      alert(`Falha no envio da imagem: ${err.message}`);
+      await showAlert({
+        title: 'Falha no Envio da Imagem',
+        message: err.message || 'Erro ao carregar a imagem da peça.',
+        type: 'error'
+      });
     } finally {
       setUploadingImage(false);
       e.target.value = '';
@@ -558,7 +634,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
 
     const tagsAtuais = config.tags_disponiveis || [];
     if (tagsAtuais.some(t => t.toLowerCase() === tagLimpa.toLowerCase())) {
-      alert('Esta tag já está cadastrada.');
+      await showAlert({
+        title: 'Tag Já Cadastrada',
+        message: 'Esta tag já está cadastrada no catálogo.',
+        type: 'warning'
+      });
       return;
     }
 
@@ -571,7 +651,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       await api.updateConfig({ tags_disponiveis: novasTags });
       onToast(`Tag "${tagLimpa}" cadastrada com sucesso!`);
     } catch (err: any) {
-      alert(`Erro ao salvar tag: ${err.message}`);
+      await showAlert({
+        title: 'Erro ao Salvar Tag',
+        message: err.message || 'Falha ao salvar a tag.',
+        type: 'error'
+      });
     }
   };
 
@@ -585,7 +669,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       await api.updateConfig({ tags_disponiveis: novasTags });
       onToast(`Tag "${tagToRemove}" removida.`);
     } catch (err: any) {
-      alert(`Erro ao remover tag: ${err.message}`);
+      await showAlert({
+        title: 'Erro ao Remover Tag',
+        message: err.message || 'Falha ao remover a tag.',
+        type: 'error'
+      });
     }
   };
 
@@ -634,9 +722,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   };
 
   // Ações de Pedido Manual / Combinado
-  const handleAddManualItem = () => {
+  const handleAddManualItem = async () => {
     if (!tempManualItem.codigo || !tempManualItem.nome) {
-      alert('Informe o código e o nome da peça para adicionar.');
+      await showAlert({
+        title: 'Campos Incompletos',
+        message: 'Informe o código e o nome da peça para adicionar ao pedido.',
+        type: 'warning'
+      });
       return;
     }
     const qtd = Number(tempManualItem.quantidade) || 1;
@@ -686,11 +778,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   const handleCreateManualOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualOrder.cliente.nome) {
-      alert('Informe o nome ou razão social do cliente.');
+      await showAlert({
+        title: 'Dados Incompletos',
+        message: 'Informe o nome ou razão social do cliente.',
+        type: 'warning'
+      });
       return;
     }
     if (manualOrder.itens.length === 0) {
-      alert('Adicione pelo menos uma peça ou item ao pedido.');
+      await showAlert({
+        title: 'Carrinho Vazio',
+        message: 'Adicione pelo menos uma peça ou item ao pedido manual.',
+        type: 'warning'
+      });
       return;
     }
 
@@ -731,7 +831,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       loadOrders();
       loadProducts();
     } catch (err: any) {
-      alert(`Erro ao cadastrar pedido manual: ${err.message}`);
+      await showAlert({
+        title: 'Erro no Pedido Manual',
+        message: err.message || 'Não foi possível cadastrar o pedido manual.',
+        type: 'error'
+      });
     }
   };
 
@@ -745,18 +849,32 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       setNewUser({ nome: '', email: '', senha: '', cargo: 'vendedor' });
       loadUsers();
     } catch (err: any) {
-      alert(err.message);
+      await showAlert({
+        title: 'Erro ao Cadastrar Operador',
+        message: err.message || 'Falha ao cadastrar o novo operador.',
+        type: 'error'
+      });
     }
   };
 
   const handleDeleteUser = async (id: string) => {
-    if (!confirm('Deseja excluir este usuário?')) return;
+    const ok = await showConfirm({
+      title: 'Excluir Operador',
+      message: 'Deseja realmente excluir este usuário do painel?',
+      confirmText: 'Excluir Operador',
+      isDanger: true
+    });
+    if (!ok) return;
     try {
       await api.deleteUser(id);
       onToast('Usuário excluído.');
       loadUsers();
     } catch (err: any) {
-      alert(err.message);
+      await showAlert({
+        title: 'Erro ao Excluir Operador',
+        message: err.message || 'Falha ao excluir usuário.',
+        type: 'error'
+      });
     }
   };
 

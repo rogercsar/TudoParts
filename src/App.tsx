@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DialogProvider, useDialog } from './context/DialogContext';
 import { LeadProvider, useLead } from './context/LeadContext';
 import { CartProvider } from './context/CartContext';
 import { CustomerAuthProvider } from './context/CustomerAuthContext';
@@ -33,9 +34,9 @@ const AppContent: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [orderFilter, setOrderFilter] = useState<string | undefined>(undefined);
 
+  const { showToast } = useDialog();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [groups, setGroups] = useState<CategoryGroup[]>([]);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Sessão do Operador do Painel Administrativo
   const [adminSession, setAdminSession] = useState<{ user: User; token: string } | null>(() => {
@@ -68,13 +69,6 @@ const AppContent: React.FC = () => {
       .then((data) => setGroups(data.grupos || []))
       .catch((err) => console.error('Erro ao carregar grupos:', err));
   }, []);
-
-  const showToast = (message: string) => {
-    setToastMessage(message);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 4000);
-  };
 
   const handleNavigate = (view: string, param?: any) => {
     if (view === 'home') {
@@ -147,7 +141,6 @@ const AppContent: React.FC = () => {
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col font-sans selection:bg-[#d4af37]/30 selection:text-[#aa820a]">
       <LeadModal onSuccessToast={showToast} />
       <CustomerAuthModal onSuccessToast={showToast} />
-      {toastMessage && <Toast message={toastMessage} />}
 
       <CategoryDrawer
         isOpen={drawerOpen}
@@ -256,12 +249,14 @@ const AppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <LeadProvider>
-      <CustomerAuthProvider>
-        <CartProvider>
-          <AppContent />
-        </CartProvider>
-      </CustomerAuthProvider>
-    </LeadProvider>
+    <DialogProvider>
+      <LeadProvider>
+        <CustomerAuthProvider>
+          <CartProvider>
+            <AppContent />
+          </CartProvider>
+        </CustomerAuthProvider>
+      </LeadProvider>
+    </DialogProvider>
   );
 }

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useLead } from '../context/LeadContext';
+import { useDialog } from '../context/DialogContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { api } from '../services/api';
 
@@ -34,6 +35,7 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
   const { items, updateQuantity, removeFromCart, clearCart, subtotal, freight, setFreight } = useCart();
   const { leadName } = useLead();
   const { customer, isLoggedIn, openAuthModal } = useCustomerAuth();
+  const { showAlert } = useDialog();
 
   const [freightType, setFreightType] = useState<FreightType>('CARVALIMA');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix');
@@ -135,7 +137,11 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
     if (items.length === 0) return;
 
     if (freightType === 'CARVALIMA' && isForaDeMt) {
-      alert('Atenção: No momento, os envios diretos via transportadora são realizados exclusivamente para o estado de Mato Grosso (MT). Para outros estados, por favor selecione a opção "Combinar Frete" para alinharmos o despacho via WhatsApp.');
+      await showAlert({
+        title: 'Restrição de Frete Direto',
+        message: 'No momento, os envios diretos via transportadora são realizados exclusivamente para o estado de Mato Grosso (MT).\n\nPara outros estados, por favor selecione a opção "Combinar Frete" para alinharmos o despacho via WhatsApp.',
+        type: 'warning'
+      });
       return;
     }
 
@@ -175,7 +181,11 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
       setOrderSuccess({ ...res, pagamento: payload.pagamento, frete: payload.frete });
       onToast(`Pedido ${res.dav} transmitido com sucesso!`);
     } catch (err: any) {
-      alert(`Erro ao finalizar pedido: ${err.message}`);
+      await showAlert({
+        title: 'Falha ao Transmitir Pedido',
+        message: err.message || 'Ocorreu um erro ao registrar o pedido. Verifique seus dados e tente novamente.',
+        type: 'error'
+      });
     } finally {
       setSubmitting(false);
     }
