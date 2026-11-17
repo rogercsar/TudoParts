@@ -12,7 +12,7 @@ export const TopNotice: React.FC<TopNoticeProps> = ({ onNavigateAdmin }) => {
         <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
           <Truck className="w-3.5 h-3.5 text-[#d4af37]" />
           <span>
-            Envios online para <strong className="text-[#f3d079]">Mato Grosso (MT)</strong>
+            Envios para <strong className="text-[#f3d079]">Mato Grosso (MT)</strong>
           </span>
         </div>
       </div>

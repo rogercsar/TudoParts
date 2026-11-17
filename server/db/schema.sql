@@ -352,6 +352,18 @@ CREATE POLICY "Config gerenciável por operadores"
   ON config FOR ALL 
   USING (true);
 
+-- Políticas de Usuários / Operadores
+DROP POLICY IF EXISTS "Acesso a usuários para autenticação e gestão" ON usuarios;
+CREATE POLICY "Acesso a usuários para autenticação e gestão" 
+  ON usuarios FOR ALL 
+  USING (true);
+
+-- Políticas de Notificações
+DROP POLICY IF EXISTS "Acesso a notificações" ON notificacoes;
+CREATE POLICY "Acesso a notificações" 
+  ON notificacoes FOR ALL 
+  USING (true);
+
 
 -- ========================================================
 -- 10. DADOS INICIAIS PADRÃO (SEEDS)

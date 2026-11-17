@@ -390,8 +390,8 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                 type="button"
                 onClick={() => setFreightType('CARVALIMA')}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${freightType === 'CARVALIMA'
-                    ? 'border-[#d4af37] bg-[#d4af37]/10'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                  ? 'border-[#d4af37] bg-[#d4af37]/10'
+                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
                   }`}
               >
                 <div className="flex justify-between items-start mb-1">
@@ -413,8 +413,8 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                 type="button"
                 onClick={() => setFreightType('COMBINAR')}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${freightType === 'COMBINAR'
-                    ? 'border-[#d4af37] bg-[#d4af37]/10'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                  ? 'border-[#d4af37] bg-[#d4af37]/10'
+                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
                   }`}
               >
                 <div className="flex justify-between items-start mb-1">
@@ -436,8 +436,8 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                 type="button"
                 onClick={() => setFreightType('RETIRA')}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${freightType === 'RETIRA'
-                    ? 'border-[#d4af37] bg-[#d4af37]/10'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                  ? 'border-[#d4af37] bg-[#d4af37]/10'
+                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
                   }`}
               >
                 <div className="flex justify-between items-start mb-1">
@@ -615,8 +615,8 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                 type="button"
                 onClick={() => setPaymentMethod('pix')}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${paymentMethod === 'pix'
-                    ? 'border-[#d4af37] bg-[#d4af37]/10'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                  ? 'border-[#d4af37] bg-[#d4af37]/10'
+                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
                   }`}
               >
                 <div className="flex justify-between items-center mb-1">
@@ -634,8 +634,8 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                 type="button"
                 onClick={() => setPaymentMethod('cartao')}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${paymentMethod === 'cartao'
-                    ? 'border-[#d4af37] bg-[#d4af37]/10'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                  ? 'border-[#d4af37] bg-[#d4af37]/10'
+                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
                   }`}
               >
                 <div className="flex justify-between items-center mb-1">
@@ -653,8 +653,8 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                 type="button"
                 onClick={() => setPaymentMethod('boleto')}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${paymentMethod === 'boleto'
-                    ? 'border-[#d4af37] bg-[#d4af37]/10'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                  ? 'border-[#d4af37] bg-[#d4af37]/10'
+                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
                   }`}
               >
                 <div className="flex justify-between items-center mb-1">
