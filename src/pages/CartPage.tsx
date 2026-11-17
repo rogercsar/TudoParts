@@ -568,7 +568,7 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                         onChange={(e) => setDestinatario({ ...destinatario, uf: e.target.value })}
                         maxLength={2}
                         className="w-14 h-9 px-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 uppercase text-center font-bold outline-none focus:border-[#d4af37]"
-                        title="Envios no momento exclusivos para Mato Grosso (MT)"
+                        title="Envios online para Mato Grosso (MT)"
                       />
                     </div>
                   </div>
