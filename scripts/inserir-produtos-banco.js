@@ -170,3 +170,4 @@ main().catch(err => {
   console.error(`\n${RED}❌ Erro inesperado durante a execução:${RESET}`, err);
   process.exit(1);
 });
+

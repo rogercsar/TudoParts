@@ -517,27 +517,34 @@ const INITIAL_DATA = {
   ]
 };
 
+// Carrega os dados do db.json em memória para compatibilidade com empacotadores serverless (esbuild)
+let embeddedDb = null;
+try {
+  embeddedDb = require('./db.json');
+} catch (_) {
+  embeddedDb = JSON.parse(JSON.stringify(INITIAL_DATA));
+}
+
 function readDb() {
   try {
-    if (!fs.existsSync(DB_PATH)) {
-      writeDb(INITIAL_DATA);
-      return JSON.parse(JSON.stringify(INITIAL_DATA));
+    if (fs.existsSync(DB_PATH)) {
+      const raw = fs.readFileSync(DB_PATH, 'utf8');
+      return JSON.parse(raw);
     }
-    const raw = fs.readFileSync(DB_PATH, 'utf8');
-    return JSON.parse(raw);
   } catch (err) {
-    console.error('Erro ao ler DB:', err);
-    return JSON.parse(JSON.stringify(INITIAL_DATA));
+    // Em ambientes serverless (Netlify/Lambda), o filesystem pode ser somente leitura ou DB_PATH inexistente
   }
+  return JSON.parse(JSON.stringify(embeddedDb || INITIAL_DATA));
 }
 
 function writeDb(data) {
+  embeddedDb = data;
   try {
     const tmpPath = DB_PATH + '.tmp';
     fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
     fs.renameSync(tmpPath, DB_PATH);
   } catch (err) {
-    console.error('Erro ao gravar DB:', err);
+    // Ignora erro de escrita em ambientes de filesystem somente leitura (serverless)
   }
 }
 

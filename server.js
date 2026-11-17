@@ -21,9 +21,17 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // Upload de imagens de produtos com Multer
 const multer = require('multer');
-const uploadDir = path.join(__dirname, 'public', 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT);
+const uploadDir = isServerless 
+  ? path.join('/tmp', 'uploads') 
+  : path.join(__dirname, 'public', 'uploads');
+
+try {
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+} catch (e) {
+  // Ignora erro em ambientes de filesystem somente leitura (serverless)
 }
 
 const uploadStorage = multer.diskStorage({
@@ -49,10 +57,10 @@ app.post('/api/v1/upload', upload.single('foto'), (req, res) => {
   const url = `/uploads/${req.file.filename}`;
 
   // Se dist/ existir, copia para não quebrar no build
-  const distUploadDir = path.join(__dirname, 'dist', 'uploads');
-  if (fs.existsSync(path.join(__dirname, 'dist'))) {
-    if (!fs.existsSync(distUploadDir)) fs.mkdirSync(distUploadDir, { recursive: true });
+  if (!isServerless && fs.existsSync(path.join(__dirname, 'dist'))) {
     try {
+      const distUploadDir = path.join(__dirname, 'dist', 'uploads');
+      if (!fs.existsSync(distUploadDir)) fs.mkdirSync(distUploadDir, { recursive: true });
       fs.copyFileSync(req.file.path, path.join(distUploadDir, req.file.filename));
     } catch (_) { }
   }

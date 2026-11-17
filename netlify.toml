@@ -5,7 +5,7 @@
 
 [functions]
   node_bundler = "esbuild"
-  external_node_modules = ["@supabase/supabase-js"]
+  included_files = ["data/**"]
 
 # Redireciona todas as chamadas de API para a Netlify Serverless Function
 [[redirects]]
