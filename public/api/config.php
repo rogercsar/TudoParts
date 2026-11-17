@@ -11,19 +11,20 @@
  */
 
 // Host do servidor MySQL fornecido pela Locaweb (geralmente mysql.seudominio.com.br ou *.mysql.dbaas.com.br)
-define('DB_HOST', 'localhost');
+define('DB_HOST', 'tudopartsecia.mysql.dbaas.com.br');
 
 // Porta padrão do MySQL
 define('DB_PORT', '3306');
 
 // Nome do banco de dados criado na Locaweb
-define('DB_NAME', '');
+define('DB_NAME', 'tudopartsecia');
 
 // Usuário do banco de dados
-define('DB_USER', '');
+define('DB_USER', 'tudopartsecia');
 
 // Senha do banco de dados
-define('DB_PASS', '');
+define('DB_PASS', 'Imigrantes20@2');
 
 // Charset recomendado
 define('DB_CHARSET', 'utf8mb4');
+

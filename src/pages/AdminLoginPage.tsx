@@ -9,7 +9,6 @@ import {
   EyeOff,
   AlertCircle,
   KeyRound,
-  Sparkles,
   CheckCircle2
 } from 'lucide-react';
 import { api } from '../services/api';
@@ -21,8 +20,8 @@ interface AdminLoginPageProps {
 }
 
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess, onBackToStore }) => {
-  const [email, setEmail] = useState('admin@tudoparts.com.br');
-  const [senha, setSenha] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -44,12 +43,6 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess, 
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleQuickLogin = (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setSenha(demoPass);
-    setErrorMessage(null);
   };
 
   return (
@@ -111,9 +104,10 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess, 
                 <input
                   type="email"
                   required
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@tudoparts.com.br"
+                  placeholder="operador@tudoparts.com.br"
                   className="w-full h-11 pl-10 pr-3.5 bg-[#0b0d10] border border-[#242932] rounded-xl text-white placeholder-slate-500 outline-none focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37]/30 transition-all"
                 />
               </div>
@@ -129,6 +123,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess, 
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                   placeholder="Digite sua senha de acesso"
@@ -153,42 +148,6 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess, 
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-
-          {/* Perfis Rápidos de Demonstração */}
-          <div className="pt-4 border-t border-[#242932] space-y-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#d4af37]" /> Acesso Rápido de Teste:
-            </span>
-
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('admin@tudoparts.com.br', 'admin123')}
-                className="p-2 rounded-xl bg-[#171a1f] hover:bg-[#20252e] border border-[#242932] text-left text-slate-300 hover:text-white transition-all cursor-pointer group"
-              >
-                <b className="block text-[11px] text-white group-hover:text-[#f3d079]">Admin</b>
-                <span className="text-[9px] text-slate-500 block">Total</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('vendas@tudoparts.com.br', '123')}
-                className="p-2 rounded-xl bg-[#171a1f] hover:bg-[#20252e] border border-[#242932] text-left text-slate-300 hover:text-white transition-all cursor-pointer group"
-              >
-                <b className="block text-[11px] text-white group-hover:text-[#f3d079]">Vendas</b>
-                <span className="text-[9px] text-slate-500 block">Comercial</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('estoque@tudoparts.com.br', '123')}
-                className="p-2 rounded-xl bg-[#171a1f] hover:bg-[#20252e] border border-[#242932] text-left text-slate-300 hover:text-white transition-all cursor-pointer group"
-              >
-                <b className="block text-[11px] text-white group-hover:text-[#f3d079]">Estoque</b>
-                <span className="text-[9px] text-slate-500 block">Separação</span>
-              </button>
-            </div>
-          </div>
         </div>
 
         {/* Rodapé institucional */}
