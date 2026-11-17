@@ -75,6 +75,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
       departamento: 'Diretoria & Operações'
     };
   });
+  const [adminAvatarError, setAdminAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAdminAvatarError(false);
+  }, [adminUser.avatar_url]);
 
   // Clientes do E-commerce & Histórico
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -925,12 +930,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
               className="flex items-center gap-2.5 pl-2.5 pr-2 py-1 rounded-xl border border-transparent hover:border-[#d4af37]/40 hover:bg-[#16191f] transition-all cursor-pointer text-left group"
             >
               {/* Imagem do Usuário / Operador */}
-              <div className="w-8 h-8 rounded-full overflow-hidden border border-[#d4af37] ring-2 ring-[#d4af37]/30 flex-shrink-0 bg-[#16191f]">
-                <img
-                  src={adminUser.avatar_url || DEFAULT_ADMIN_AVATAR}
-                  alt={adminUser.nome || 'Admin TudoParts'}
-                  className="w-full h-full object-cover"
-                />
+              <div className="w-8 h-8 rounded-full overflow-hidden border border-[#d4af37]/60 ring-2 ring-[#d4af37]/20 flex-shrink-0 bg-[#16191f] flex items-center justify-center">
+                {adminUser.avatar_url && !adminAvatarError ? (
+                  <img
+                    src={adminUser.avatar_url}
+                    alt={adminUser.nome || 'Admin TudoParts'}
+                    onError={() => setAdminAvatarError(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#f3d079] flex items-center justify-center font-bold text-xs group-hover:bg-[#d4af37] group-hover:text-black transition-colors">
+                    {(adminUser.nome || 'A').charAt(0).toUpperCase()}
+                  </div>
+                )}
               </div>
               <div className="hidden md:block text-left">
                 <b className="text-xs text-white block leading-tight group-hover:text-[#f3d079] transition-colors">

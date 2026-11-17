@@ -42,6 +42,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [buscandoCep, setBuscandoCep] = useState(false);
+  const [avatarImgError, setAvatarImgError] = useState(false);
 
   // Usuário do sistema
   const [user, setUser] = useState<User>({
@@ -79,9 +80,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   useEffect(() => {
     const carregarPerfil = async () => {
       try {
+        let localAvatar = '';
         const saved = localStorage.getItem('tudoparts_admin_profile');
         if (saved) {
           const parsed = JSON.parse(saved);
+          localAvatar = parsed.avatar_url || '';
           setUser(prev => ({ ...prev, ...parsed }));
         }
 
@@ -89,7 +92,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         const res = await api.getUser('usr_admin');
         if (res && res.usuario) {
           setUser(prev => {
-            const combined = { ...prev, ...res.usuario };
+            // Se o backend tiver um /uploads/ quebrado mas o local tiver base64 válido, preserva o local
+            const backendAvatar = res.usuario.avatar_url;
+            const avatarFinal = (localAvatar && localAvatar.startsWith('data:image')) 
+              ? localAvatar 
+              : (backendAvatar || localAvatar || prev.avatar_url);
+
+            const combined = { ...prev, ...res.usuario, avatar_url: avatarFinal };
             localStorage.setItem('tudoparts_admin_profile', JSON.stringify(combined));
             return combined;
           });
@@ -104,8 +113,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     carregarPerfil();
   }, []);
 
-  // Upload de Foto de Perfil do Operador
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Upload e Otimização Direta de Foto de Perfil do Operador
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -114,47 +123,87 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       return;
     }
 
-    if (file.size > 8 * 1024 * 1024) {
-      alert('A imagem deve ter no máximo 8MB.');
+    if (file.size > 10 * 1024 * 1024) {
+      alert('A imagem deve ter no máximo 10MB.');
       return;
     }
 
     setUploading(true);
-    try {
-      // Tenta upload via backend
-      const res = await api.uploadImage(file);
-      if (res && res.url) {
-        const updated = { ...user, avatar_url: res.url };
-        setUser(updated);
-        localStorage.setItem('tudoparts_admin_profile', JSON.stringify(updated));
-        if (onProfileUpdated) onProfileUpdated(updated);
-        onToast('Foto do operador atualizada!');
-        return;
-      }
-    } catch {
-      // Fallback base64
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const base64 = event.target?.result as string;
-        const updated = { ...user, avatar_url: base64 };
-        setUser(updated);
-        localStorage.setItem('tudoparts_admin_profile', JSON.stringify(updated));
-        if (onProfileUpdated) onProfileUpdated(updated);
-        onToast('Foto do operador atualizada!');
+    setAvatarImgError(false);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const src = event.target?.result as string;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          // Otimiza e redimensiona para avatar quadrado compacto (máx 320x320)
+          const canvas = document.createElement('canvas');
+          const maxDim = 320;
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > maxDim) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            }
+          } else {
+            if (height > maxDim) {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const base64 = canvas.toDataURL('image/jpeg', 0.88);
+            aplicarNovoAvatar(base64);
+            return;
+          }
+        } catch (_) { }
+        aplicarNovoAvatar(src);
       };
-      reader.readAsDataURL(file);
-    } finally {
+      img.onerror = () => {
+        aplicarNovoAvatar(src);
+      };
+      img.src = src;
+    };
+    reader.onerror = () => {
+      alert('Falha ao processar arquivo de imagem.');
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
+    };
+    reader.readAsDataURL(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const aplicarNovoAvatar = (novaUrl: string) => {
+    const updated = { ...user, avatar_url: novaUrl };
+    setUser(updated);
+    setAvatarImgError(false);
+    localStorage.setItem('tudoparts_admin_profile', JSON.stringify(updated));
+    localStorage.setItem('tudoparts_admin_user_avatar', novaUrl);
+    if (onProfileUpdated) onProfileUpdated(updated);
+    setUploading(false);
+    onToast('Foto do operador atualizada com sucesso!');
+
+    // Persiste também no backend
+    api.updateUser(user.id || 'usr_admin', { avatar_url: novaUrl }).catch((err) => {
+      console.warn('Persistência remota do avatar informou:', err);
+    });
   };
 
   const handleRemovePhoto = () => {
     const updated = { ...user, avatar_url: '' };
     setUser(updated);
+    setAvatarImgError(false);
     localStorage.setItem('tudoparts_admin_profile', JSON.stringify(updated));
+    localStorage.removeItem('tudoparts_admin_user_avatar');
     if (onProfileUpdated) onProfileUpdated(updated);
     onToast('Foto removida.');
+
+    api.updateUser(user.id || 'usr_admin', { avatar_url: '' }).catch(() => {});
   };
 
   // Busca de CEP automática via ViaCEP
@@ -313,15 +362,22 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             {/* Avatar */}
             <div className="relative group my-2">
               <div className="w-28 h-28 rounded-full bg-slate-100 border-4 border-white shadow-lg overflow-hidden flex items-center justify-center relative">
-                <img
-                  src={user.avatar_url || DEFAULT_ADMIN_AVATAR}
-                  alt={user.nome || 'Operador'}
-                  className="w-full h-full object-cover"
-                />
+                {user.avatar_url && !avatarImgError ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.nome || 'Operador'}
+                    onError={() => setAvatarImgError(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#f3d079] flex items-center justify-center font-bold text-3xl font-display">
+                    {(user.nome || 'A').charAt(0).toUpperCase()}
+                  </div>
+                )}
 
                 {uploading && (
-                  <div className="absolute inset-0 bg-black/70 flex items-center justify-center text-white text-xs font-bold">
-                    Enviando...
+                  <div className="absolute inset-0 bg-black/75 flex items-center justify-center text-white text-xs font-bold">
+                    Processando...
                   </div>
                 )}
               </div>
