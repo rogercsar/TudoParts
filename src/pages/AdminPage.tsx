@@ -58,7 +58,21 @@ const DEFAULT_ADMIN_AVATAR = 'https://images.unsplash.com/photo-1472099645785-56
 
 export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, onNavigate, onLogout }) => {
   const { showAlert, showConfirm } = useDialog();
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'leads' | 'customers' | 'products' | 'orders' | 'settings' | 'users' | 'profile'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'leads' | 'customers' | 'products' | 'orders' | 'settings' | 'users' | 'profile'>(() => {
+    try {
+      const savedTab = sessionStorage.getItem('tudoparts_admin_active_tab') as any;
+      if (['dashboard', 'leads', 'customers', 'products', 'orders', 'settings', 'users', 'profile'].includes(savedTab)) {
+        return savedTab;
+      }
+    } catch {}
+    return 'dashboard';
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('tudoparts_admin_active_tab', activeTab);
+    } catch {}
+  }, [activeTab]);
 
   // Operador do Sistema Logado no Painel
   const [adminUser, setAdminUser] = useState<User>(() => {

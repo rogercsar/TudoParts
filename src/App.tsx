@@ -24,11 +24,66 @@ import { api } from './services/api';
 
 type ViewMode = 'home' | 'catalog' | 'product' | 'cart' | 'orders' | 'import' | 'machine' | 'admin' | 'about';
 
+function parseHashRoute(): { view: ViewMode; param?: string } {
+  const hash = window.location.hash.replace(/^#\/?/, '').trim();
+  
+  if (!hash) {
+    try {
+      const savedView = sessionStorage.getItem('tudoparts_current_view') as ViewMode | null;
+      const savedParam = sessionStorage.getItem('tudoparts_view_param') || undefined;
+      if (savedView && ['home', 'catalog', 'product', 'cart', 'orders', 'import', 'machine', 'admin', 'about'].includes(savedView)) {
+        return { view: savedView, param: savedParam };
+      }
+    } catch {}
+    return { view: 'home' };
+  }
+
+  const parts = hash.split('/').map(p => decodeURIComponent(p));
+  const base = parts[0]?.toLowerCase();
+
+  if (base === 'admin' || base === 'painel') return { view: 'admin' };
+  if (base === 'cart' || base === 'carrinho') return { view: 'cart' };
+  if (base === 'orders' || base === 'pedidos') return { view: 'orders' };
+  if (base === 'product' || base === 'produto' || base === 'peca') return { view: 'product', param: parts[1] || '' };
+  if (base === 'catalog' || base === 'catalogo') return { view: 'catalog', param: parts[1] || undefined };
+  if (base === 'import' || base === 'importar') return { view: 'import' };
+  if (base === 'machine' || base === 'maquina' || base === 'maquinas') return { view: 'machine' };
+  if (base === 'about' || base === 'sobre') return { view: 'about' };
+
+  return { view: 'home' };
+}
+
+function syncHashRoute(view: ViewMode, param?: string) {
+  let targetHash = '#/';
+  if (view === 'admin') targetHash = '#/admin';
+  else if (view === 'cart') targetHash = '#/carrinho';
+  else if (view === 'orders') targetHash = '#/pedidos';
+  else if (view === 'product' && param) targetHash = `#/produto/${encodeURIComponent(param)}`;
+  else if (view === 'catalog') targetHash = param ? `#/catalogo/${encodeURIComponent(param)}` : '#/catalogo';
+  else if (view === 'import') targetHash = '#/importar';
+  else if (view === 'machine') targetHash = '#/maquinas';
+  else if (view === 'about') targetHash = '#/sobre';
+
+  if (window.location.hash !== targetHash) {
+    window.location.hash = targetHash;
+  }
+  try {
+    sessionStorage.setItem('tudoparts_current_view', view);
+    if (param) sessionStorage.setItem('tudoparts_view_param', param);
+    else sessionStorage.removeItem('tudoparts_view_param');
+  } catch {}
+}
+
 const AppContent: React.FC = () => {
   const { openLeadModal } = useLead();
-  const [currentView, setCurrentView] = useState<ViewMode>('home');
-  const [selectedProductCode, setSelectedProductCode] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string | undefined>(undefined);
+  const initialRoute = parseHashRoute();
+  const [currentView, setCurrentView] = useState<ViewMode>(initialRoute.view);
+  const [selectedProductCode, setSelectedProductCode] = useState<string>(
+    initialRoute.view === 'product' ? (initialRoute.param || '') : ''
+  );
+  const [categoryFilter, setCategoryFilter] = useState<string | undefined>(
+    initialRoute.view === 'catalog' ? initialRoute.param : undefined
+  );
   const [manufacturerFilter, setManufacturerFilter] = useState<string | undefined>(undefined);
   const [modelFilter, setModelFilter] = useState<string | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -70,6 +125,29 @@ const AppContent: React.FC = () => {
       .catch((err) => console.error('Erro ao carregar grupos:', err));
   }, []);
 
+  // Sincronização com Hash e eventos de histórico (F5, Avançar, Voltar)
+  useEffect(() => {
+    if (!window.location.hash && currentView !== 'home') {
+      syncHashRoute(currentView, selectedProductCode || categoryFilter);
+    }
+
+    const handleHashChange = () => {
+      const route = parseHashRoute();
+      setCurrentView(route.view);
+      if (route.view === 'product' && route.param) {
+        setSelectedProductCode(route.param);
+      }
+      if (route.view === 'catalog') {
+        setCategoryFilter(route.param);
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, []);
+
   const handleNavigate = (view: string, param?: any) => {
     if (view === 'home') {
       setCurrentView('home');
@@ -78,38 +156,48 @@ const AppContent: React.FC = () => {
       setModelFilter(undefined);
       setSearchTerm('');
       setOrderFilter(undefined);
+      syncHashRoute('home');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'catalog') {
       setCurrentView('catalog');
-      if (typeof param === 'string') {
-        setCategoryFilter(param);
-      }
+      const catParam = typeof param === 'string' ? param : undefined;
+      setCategoryFilter(catParam);
+      syncHashRoute('catalog', catParam);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'product') {
-      setSelectedProductCode(param || '');
+      const code = param || '';
+      setSelectedProductCode(code);
       setCurrentView('product');
+      syncHashRoute('product', code);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'cart') {
       setCurrentView('cart');
+      syncHashRoute('cart');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'orders') {
       setCurrentView('orders');
+      syncHashRoute('orders');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'import') {
       setCurrentView('import');
+      syncHashRoute('import');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'machine') {
       setCurrentView('machine');
+      syncHashRoute('machine');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'about') {
       setCurrentView('about');
+      syncHashRoute('about');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'admin') {
       setCurrentView('admin');
+      syncHashRoute('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (view === 'category' && typeof param === 'string') {
       setCurrentView('catalog');
       setCategoryFilter(param);
+      syncHashRoute('catalog', param);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -121,12 +209,14 @@ const AppContent: React.FC = () => {
       setCategoryFilter(undefined);
       setManufacturerFilter(undefined);
       setModelFilter(undefined);
+      syncHashRoute('catalog');
     }
   };
 
   const handleOpenProductDetail = (code: string) => {
     setSelectedProductCode(code);
     setCurrentView('product');
+    syncHashRoute('product', code);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -158,11 +248,11 @@ const AppContent: React.FC = () => {
         !adminSession ? (
           <AdminLoginPage
             onLoginSuccess={handleAdminLoginSuccess}
-            onBackToStore={() => setCurrentView('home')}
+            onBackToStore={() => handleNavigate('home')}
           />
         ) : (
           <AdminPage
-            onBackToStore={() => setCurrentView('home')}
+            onBackToStore={() => handleNavigate('home')}
             onToast={showToast}
             onNavigate={handleNavigate}
             onLogout={handleAdminLogout}

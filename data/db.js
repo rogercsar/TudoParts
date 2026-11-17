@@ -49,30 +49,12 @@ const INITIAL_DATA = {
   usuarios: [
     {
       id: "usr_admin",
-      nome: "Administrador Geral",
+      nome: "Roger César",
       email: "admin@tudoparts.com.br",
-      senha: "admin", // Simples para acesso inicial
+      senha: "admin",
       cargo: "admin",
       ativo: true,
       criado_em: "2026-11-01T10:00:00Z"
-    },
-    {
-      id: "usr_comercial",
-      nome: "Roberto Consultor de Vendas",
-      email: "vendas@tudoparts.com.br",
-      senha: "123",
-      cargo: "vendedor",
-      ativo: true,
-      criado_em: "2026-11-05T14:30:00Z"
-    },
-    {
-      id: "usr_estoque",
-      nome: "Marcos Almoxarifado",
-      email: "estoque@tudoparts.com.br",
-      senha: "123",
-      cargo: "estoque",
-      ativo: true,
-      criado_em: "2026-11-06T09:15:00Z"
     }
   ],
   leads: [

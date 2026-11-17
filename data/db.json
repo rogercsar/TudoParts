@@ -61,24 +61,6 @@
       "ativo": true,
       "avatar_url": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80",
       "criado_em": "2026-11-01T10:00:00Z"
-    },
-    {
-      "id": "usr_comercial",
-      "nome": "Roberto Consultor de Vendas",
-      "email": "vendas@tudoparts.com.br",
-      "senha": "123",
-      "cargo": "vendedor",
-      "ativo": true,
-      "criado_em": "2026-11-05T14:30:00Z"
-    },
-    {
-      "id": "usr_estoque",
-      "nome": "Marcos Almoxarifado",
-      "email": "estoque@tudoparts.com.br",
-      "senha": "123",
-      "cargo": "estoque",
-      "ativo": true,
-      "criado_em": "2026-11-06T09:15:00Z"
     }
   ],
   "clientes": [],

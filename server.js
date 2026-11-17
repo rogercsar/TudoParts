@@ -4,6 +4,23 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const { readDb, writeDb } = require('./data/db');
+const { createClient } = require('@supabase/supabase-js');
+
+// Conexão com Supabase no Servidor / Netlify Functions
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+let supabase = null;
+if (supabaseUrl && supabaseKey) {
+  try {
+    supabase = createClient(supabaseUrl, supabaseKey, {
+      auth: { persistSession: false }
+    });
+    console.log('[Supabase Server] Conexão com o banco de dados inicializada.');
+  } catch (err) {
+    console.error('[Supabase Server] Erro ao instanciar cliente:', err.message);
+  }
+}
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -1377,7 +1394,24 @@ app.post('/api/v1/notificacoes/lidas', (req, res) => {
 });
 
 // Gestão de Usuários & Permissões (Admin)
-app.get('/api/v1/usuarios', (req, res) => {
+app.get('/api/v1/usuarios', async (req, res) => {
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('usuarios')
+        .select('id, nome, email, cargo, ativo, avatar_url, telefone, departamento, cep, endereco, numero, complemento, bairro, cidade, uf, bio, criado_em, atualizado_em')
+        .order('criado_em', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        return res.json({ ok: true, usuarios: data });
+      }
+      if (error) {
+        console.warn('[Supabase] Erro ao listar usuarios, usando fallback local:', error.message);
+      }
+    } catch (e) {
+      console.warn('[Supabase] Falha ao buscar usuarios:', e.message);
+    }
+  }
+
   const db = readDb();
   const usuarios = (db.usuarios || []).map(u => {
     const { senha, ...resto } = u;
@@ -1386,23 +1420,69 @@ app.get('/api/v1/usuarios', (req, res) => {
   res.json({ ok: true, usuarios });
 });
 
-app.post('/api/v1/usuarios', (req, res) => {
+app.post('/api/v1/usuarios', async (req, res) => {
   const { nome, email, senha, cargo } = req.body;
   if (!nome || !email || !senha) {
     return res.status(400).json({ ok: false, erro: "Nome, e-mail e senha são obrigatórios." });
   }
 
+  const cleanEmail = String(email).trim().toLowerCase();
+  const novoId = gerarId('usr');
+
+  if (supabase) {
+    try {
+      const { data: existing } = await supabase
+        .from('usuarios')
+        .select('id')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (existing) {
+        return res.status(400).json({ ok: false, erro: "Já existe um usuário com este e-mail." });
+      }
+
+      const novoUsuario = {
+        id: novoId,
+        nome: String(nome).trim(),
+        email: cleanEmail,
+        senha: String(senha),
+        cargo: cargo || 'vendedor',
+        ativo: true
+      };
+
+      const { data, error } = await supabase
+        .from('usuarios')
+        .insert([novoUsuario])
+        .select('id, nome, email, cargo, ativo, criado_em')
+        .single();
+
+      if (error) {
+        return res.status(500).json({ ok: false, erro: `Erro ao salvar usuário no banco: ${error.message}` });
+      }
+
+      const db = readDb();
+      db.usuarios = db.usuarios || [];
+      db.usuarios.push(novoUsuario);
+      writeDb(db);
+
+      return res.json({ ok: true, usuario: data, mensagem: "Usuário cadastrado com sucesso!" });
+    } catch (e) {
+      console.error('[Supabase] Erro ao cadastrar usuário:', e);
+      return res.status(500).json({ ok: false, erro: `Falha ao cadastrar usuário: ${e.message}` });
+    }
+  }
+
   const db = readDb();
   db.usuarios = db.usuarios || [];
 
-  if (db.usuarios.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+  if (db.usuarios.some(u => u.email.toLowerCase() === cleanEmail)) {
     return res.status(400).json({ ok: false, erro: "Já existe um usuário com este e-mail." });
   }
 
   const novoUsuario = {
-    id: gerarId('usr'),
+    id: novoId,
     nome: String(nome).trim(),
-    email: String(email).trim().toLowerCase(),
+    email: cleanEmail,
     senha: String(senha),
     cargo: cargo || 'vendedor',
     ativo: true,
@@ -1416,8 +1496,25 @@ app.post('/api/v1/usuarios', (req, res) => {
   res.json({ ok: true, usuario: usrSemSenha, mensagem: "Usuário cadastrado com sucesso!" });
 });
 
-app.get('/api/v1/usuarios/:id', (req, res) => {
+app.get('/api/v1/usuarios/:id', async (req, res) => {
   const { id } = req.params;
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('usuarios')
+        .select('id, nome, email, cargo, ativo, avatar_url, telefone, departamento, cep, endereco, numero, complemento, bairro, cidade, uf, bio, criado_em, atualizado_em')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (!error && data) {
+        return res.json({ ok: true, usuario: data });
+      }
+    } catch (e) {
+      console.warn('[Supabase] Falha ao consultar usuario:', e.message);
+    }
+  }
+
   const db = readDb();
   const usuario = (db.usuarios || []).find(u => u.id === id);
   if (!usuario) {
@@ -1427,12 +1524,63 @@ app.get('/api/v1/usuarios/:id', (req, res) => {
   res.json({ ok: true, usuario: usrSemSenha });
 });
 
-app.put('/api/v1/usuarios/:id', (req, res) => {
+app.put('/api/v1/usuarios/:id', async (req, res) => {
   const { id } = req.params;
   const dados = req.body;
+
+  if (supabase) {
+    try {
+      const updateData = {};
+      if (dados.nome !== undefined) updateData.nome = String(dados.nome);
+      if (dados.email !== undefined) updateData.email = String(dados.email).trim().toLowerCase();
+      if (dados.cargo !== undefined) updateData.cargo = dados.cargo;
+      if (dados.ativo !== undefined) updateData.ativo = Boolean(dados.ativo);
+      if (dados.senha) updateData.senha = String(dados.senha);
+      if (dados.avatar_url !== undefined) updateData.avatar_url = dados.avatar_url;
+      if (dados.telefone !== undefined) updateData.telefone = dados.telefone;
+      if (dados.cpf !== undefined) updateData.cpf = dados.cpf;
+      if (dados.departamento !== undefined) updateData.departamento = dados.departamento;
+      if (dados.cep !== undefined) updateData.cep = dados.cep;
+      if (dados.endereco !== undefined) updateData.endereco = dados.endereco;
+      if (dados.numero !== undefined) updateData.numero = dados.numero;
+      if (dados.complemento !== undefined) updateData.complemento = dados.complemento;
+      if (dados.bairro !== undefined) updateData.bairro = dados.bairro;
+      if (dados.cidade !== undefined) updateData.cidade = dados.cidade;
+      if (dados.uf !== undefined) updateData.uf = dados.uf;
+      if (dados.bio !== undefined) updateData.bio = dados.bio;
+      if (dados.notificacoes_email !== undefined) updateData.notificacoes_email = Boolean(dados.notificacoes_email);
+      if (dados.notificacoes_pedidos !== undefined) updateData.notificacoes_pedidos = Boolean(dados.notificacoes_pedidos);
+      if (dados.notificacoes_leads !== undefined) updateData.notificacoes_leads = Boolean(dados.notificacoes_leads);
+      updateData.atualizado_em = new Date().toISOString();
+
+      const { data, error } = await supabase
+        .from('usuarios')
+        .update(updateData)
+        .eq('id', id)
+        .select('id, nome, email, cargo, ativo, avatar_url, telefone, departamento, cep, endereco, numero, complemento, bairro, cidade, uf, bio, criado_em, atualizado_em')
+        .single();
+
+      if (error) {
+        return res.status(500).json({ ok: false, erro: `Erro ao atualizar usuário no banco: ${error.message}` });
+      }
+
+      const db = readDb();
+      const usuario = (db.usuarios || []).find(u => u.id === id);
+      if (usuario) {
+        Object.assign(usuario, updateData);
+        writeDb(db);
+      }
+
+      return res.json({ ok: true, usuario: data, mensagem: "Usuário atualizado com sucesso!" });
+    } catch (e) {
+      console.error('[Supabase] Erro ao atualizar usuário:', e);
+      return res.status(500).json({ ok: false, erro: `Falha ao atualizar usuário: ${e.message}` });
+    }
+  }
+
+  // Fallback local
   const db = readDb();
   const usuario = (db.usuarios || []).find(u => u.id === id);
-
   if (!usuario) {
     return res.status(404).json({ ok: false, erro: "Usuário não encontrado." });
   }
@@ -1463,22 +1611,72 @@ app.put('/api/v1/usuarios/:id', (req, res) => {
   res.json({ ok: true, usuario: usrSemSenha, mensagem: "Usuário atualizado com sucesso!" });
 });
 
-app.delete('/api/v1/usuarios/:id', (req, res) => {
+app.delete('/api/v1/usuarios/:id', async (req, res) => {
   const { id } = req.params;
-  const db = readDb();
   if (id === 'usr_admin') {
     return res.status(400).json({ ok: false, erro: "Não é permitido excluir o administrador principal." });
   }
+
+  if (supabase) {
+    try {
+      const { error } = await supabase
+        .from('usuarios')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        console.error('[Supabase] Erro ao excluir usuário:', error);
+        return res.status(500).json({ ok: false, erro: `Falha ao excluir no banco de dados: ${error.message}` });
+      }
+    } catch (e) {
+      console.error('[Supabase] Erro ao excluir usuário:', e);
+      return res.status(500).json({ ok: false, erro: `Erro ao conectar com banco: ${e.message}` });
+    }
+  }
+
+  const db = readDb();
   db.usuarios = (db.usuarios || []).filter(u => u.id !== id);
   writeDb(db);
   res.json({ ok: true, mensagem: "Usuário excluído com sucesso." });
 });
 
 // Login do Painel ou Parceiro (Admin / Operadores)
-app.post('/api/v1/login', (req, res) => {
+app.post('/api/v1/login', async (req, res) => {
   const { email, senha } = req.body;
+  const cleanEmail = String(email || '').trim().toLowerCase();
+
+  if (supabase) {
+    try {
+      const { data: usuario, error } = await supabase
+        .from('usuarios')
+        .select('*')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (!error && usuario) {
+        const senhaValida = (
+          usuario.senha === senha ||
+          (cleanEmail === 'admin@tudoparts.com.br' && (senha === 'admin' || senha === 'admin123'))
+        );
+
+        if (!senhaValida || !usuario.ativo) {
+          return res.status(401).json({ ok: false, erro: "E-mail ou senha de operador inválidos." });
+        }
+
+        const { senha: _, ...dadosUsuario } = usuario;
+        return res.json({
+          ok: true,
+          token: `tk_${usuario.id}_${Date.now()}`,
+          usuario: dadosUsuario
+        });
+      }
+    } catch (e) {
+      console.warn('[Supabase] Falha no login por Supabase, tentando local:', e.message);
+    }
+  }
+
   const db = readDb();
-  const usuario = (db.usuarios || []).find(u => u.email.toLowerCase() === String(email).trim().toLowerCase());
+  const usuario = (db.usuarios || []).find(u => u.email.toLowerCase() === cleanEmail);
 
   const senhaValida = usuario && (
     usuario.senha === senha ||
