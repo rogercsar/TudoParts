@@ -47,7 +47,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   // Usuário do sistema
   const [user, setUser] = useState<User>({
     id: 'usr_admin',
-    nome: 'Administrador Geral',
+    nome: 'Roger César',
     email: 'admin@tudoparts.com.br',
     cargo: 'admin',
     ativo: true,
@@ -85,6 +85,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         if (saved) {
           const parsed = JSON.parse(saved);
           localAvatar = parsed.avatar_url || '';
+          if (parsed.nome === 'Administrador Geral') parsed.nome = 'Roger César';
           setUser(prev => ({ ...prev, ...parsed }));
         }
 
@@ -98,7 +99,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               ? localAvatar 
               : (backendAvatar || localAvatar || prev.avatar_url);
 
-            const combined = { ...prev, ...res.usuario, avatar_url: avatarFinal };
+            const nomeFinal = (res.usuario.nome && res.usuario.nome !== 'Administrador Geral')
+              ? res.usuario.nome
+              : (prev.nome || 'Roger César');
+
+            const combined = { ...prev, ...res.usuario, nome: nomeFinal, avatar_url: avatarFinal };
             localStorage.setItem('tudoparts_admin_profile', JSON.stringify(combined));
             return combined;
           });

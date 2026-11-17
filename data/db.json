@@ -54,7 +54,7 @@
   "usuarios": [
     {
       "id": "usr_admin",
-      "nome": "Administrador Geral",
+      "nome": "Roger César",
       "email": "admin@tudoparts.com.br",
       "senha": "admin",
       "cargo": "admin",

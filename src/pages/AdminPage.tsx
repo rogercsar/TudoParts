@@ -62,16 +62,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   const [adminUser, setAdminUser] = useState<User>(() => {
     try {
       const saved = localStorage.getItem('tudoparts_admin_profile');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.nome === 'Administrador Geral') parsed.nome = 'Roger César';
+        return parsed;
+      }
     } catch { }
+    const savedName = localStorage.getItem('tudoparts_admin_user_name');
+    const savedAvatar = localStorage.getItem('tudoparts_admin_user_avatar');
     return {
       id: 'usr_admin',
-      nome: 'Administrador Geral',
+      nome: (savedName && savedName !== 'Administrador Geral') ? savedName : 'Roger César',
       email: 'admin@tudoparts.com.br',
       cargo: 'admin',
       ativo: true,
       criado_em: '2026-11-01T10:00:00Z',
-      avatar_url: DEFAULT_ADMIN_AVATAR,
+      avatar_url: savedAvatar || DEFAULT_ADMIN_AVATAR,
       departamento: 'Diretoria & Operações'
     };
   });
@@ -934,26 +940,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                 {adminUser.avatar_url && !adminAvatarError ? (
                   <img
                     src={adminUser.avatar_url}
-                    alt={adminUser.nome || 'Admin TudoParts'}
+                    alt={adminUser.nome && adminUser.nome !== 'Administrador Geral' ? adminUser.nome : 'Roger César'}
                     onError={() => setAdminAvatarError(true)}
                     className="w-full h-full object-cover"
                   />
                 ) : (
                   <div className="w-full h-full bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#f3d079] flex items-center justify-center font-bold text-xs group-hover:bg-[#d4af37] group-hover:text-black transition-colors">
-                    {(adminUser.nome || 'A').charAt(0).toUpperCase()}
+                    {((adminUser.nome && adminUser.nome !== 'Administrador Geral' ? adminUser.nome : 'Roger César') || 'R').charAt(0).toUpperCase()}
                   </div>
                 )}
               </div>
               <div className="hidden md:block text-left">
                 <b className="text-xs text-white block leading-tight group-hover:text-[#f3d079] transition-colors">
-                  {adminUser.nome || 'Administrador'}
+                  {adminUser.nome && adminUser.nome !== 'Administrador Geral' ? adminUser.nome : 'Roger César'}
                 </b>
                 <span className="text-[10px] text-slate-400 block leading-tight">
                   {adminUser.cargo === 'admin'
-                    ? 'Administrador Geral'
+                    ? 'Administrador do Sistema'
                     : adminUser.cargo === 'vendedor'
                       ? 'Consultor Comercial'
-                      : 'Almoxarifado'}
+                      : adminUser.cargo === 'estoque'
+                        ? 'Almoxarifado & Estoque'
+                        : (adminUser.cargo || 'Operador')}
                 </span>
               </div>
             </button>
@@ -1279,8 +1287,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                             type="button"
                             onClick={() => setCustomerTypeFilter(tp)}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${customerTypeFilter === tp
-                                ? 'gold-gradient text-black shadow-sm'
-                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                              ? 'gold-gradient text-black shadow-sm'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                               }`}
                           >
                             {tp === 'todos' ? 'Todos os Clientes' : `Somente ${tp}`}
@@ -1334,8 +1342,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                                   <td className="p-3">
                                     <div className="flex items-center gap-2">
                                       <span className={`px-2 py-0.5 rounded text-[9px] font-extrabold uppercase ${c.tipo_pessoa === 'PJ'
-                                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                         }`}>
                                         {c.tipo_pessoa || 'PJ'}
                                       </span>
@@ -1679,8 +1687,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                       type="button"
                       onClick={() => setSettingsTab('empresa')}
                       className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${settingsTab === 'empresa'
-                          ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
-                          : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
+                        ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
+                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
                         }`}
                     >
                       <Building className="w-4 h-4 text-[#d4af37]" />
@@ -1691,8 +1699,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                       type="button"
                       onClick={() => setSettingsTab('tags')}
                       className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${settingsTab === 'tags'
-                          ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
-                          : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
+                        ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
+                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
                         }`}
                     >
                       <Tag className="w-4 h-4 text-[#d4af37]" />
@@ -1707,8 +1715,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                       type="button"
                       onClick={() => setSettingsTab('frete')}
                       className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${settingsTab === 'frete'
-                          ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
-                          : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
+                        ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
+                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
                         }`}
                     >
                       <Truck className="w-4 h-4 text-[#d4af37]" />
@@ -1719,8 +1727,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                       type="button"
                       onClick={() => setSettingsTab('pagamento')}
                       className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${settingsTab === 'pagamento'
-                          ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
-                          : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
+                        ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
+                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
                         }`}
                     >
                       <CreditCard className="w-4 h-4 text-[#d4af37]" />
@@ -1731,8 +1739,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                       type="button"
                       onClick={() => setSettingsTab('oniplus')}
                       className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${settingsTab === 'oniplus'
-                          ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
-                          : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
+                        ? 'gold-gradient text-black shadow-md shadow-[#d4af37]/20'
+                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm'
                         }`}
                     >
                       <Database className="w-4 h-4 text-[#d4af37]" />
@@ -2212,8 +2220,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                           </div>
                         </div>
                         <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${config.oniplus?.ativo
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-slate-100 text-slate-500 border-slate-200'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
                           }`}>
                           {config.oniplus?.ativo ? 'Conexão Ativa' : 'Desativado'}
                         </span>
@@ -2698,8 +2706,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                           type="button"
                           onClick={() => handleToggleProductTag(t)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${isSelected
-                              ? 'bg-[#d4af37] text-black shadow-sm font-bold'
-                              : 'bg-white text-slate-700 hover:text-slate-950 border border-slate-200'
+                            ? 'bg-[#d4af37] text-black shadow-sm font-bold'
+                            : 'bg-white text-slate-700 hover:text-slate-950 border border-slate-200'
                             }`}
                         >
                           {isSelected ? `✓ ${t}` : `+ ${t}`}
@@ -3491,12 +3499,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                             </td>
                             <td className="p-3">
                               <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${p.status === 'entregue'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : p.status === 'em_transporte'
-                                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                    : p.status === 'cancelado'
-                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : p.status === 'em_transporte'
+                                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                  : p.status === 'cancelado'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
                                 }`}>
                                 {p.status.replace('_', ' ')}
                               </span>
