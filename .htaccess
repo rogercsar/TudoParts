@@ -10,17 +10,19 @@
   RewriteCond %{HTTPS} off
   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-  # 2. Preservar requisições para a API e Uploads
-  RewriteCond %{REQUEST_URI} ^/api/ [OR]
+  # 2. Roteamento da API para o backend PHP da Locaweb
+  RewriteRule ^api/v1/(.*)$ api/index.php?route=$1 [QSA,L]
+
+  # 3. Preservar uploads de arquivos existentes
   RewriteCond %{REQUEST_URI} ^/uploads/
   RewriteRule ^ - [L]
 
-  # 3. Não reescrever arquivos estáticos existentes (CSS, JS, Imagens, Fontes)
+  # 4. Não reescrever arquivos estáticos existentes (CSS, JS, Imagens, Fontes)
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # 4. Fallback de Rotas do SPA (React / Vite)
+  # 5. Fallback de Rotas do SPA (React / Vite)
   RewriteRule ^ index.html [L]
 </IfModule>
 
@@ -53,3 +55,4 @@
   Header always set X-XSS-Protection "1; mode=block"
   Header always set Referrer-Policy "no-referrer-when-downgrade"
 </IfModule>
+

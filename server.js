@@ -40,8 +40,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Upload de imagens de produtos com Multer
 const multer = require('multer');
 const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT);
-const uploadDir = isServerless 
-  ? path.join('/tmp', 'uploads') 
+const uploadDir = isServerless
+  ? path.join('/tmp', 'uploads')
   : path.join(__dirname, 'public', 'uploads');
 
 try {
