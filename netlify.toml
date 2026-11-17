@@ -7,6 +7,13 @@
   node_bundler = "esbuild"
   included_files = ["data/**"]
 
+# Proxy reverso para imagens externas do catálogo (evita bloqueio CORS / Hotlink)
+[[redirects]]
+  from = "/uploads/catalogo/*"
+  to = "https://tms.orientepecas.com.br/uploads/catalogo/:splat"
+  status = 200
+  force = true
+
 # Redireciona todas as chamadas de API para a Netlify Serverless Function
 [[redirects]]
   from = "/api/*"

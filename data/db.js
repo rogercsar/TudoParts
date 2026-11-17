@@ -15,7 +15,7 @@ const INITIAL_DATA = {
     telefone_fixo: "(47) 3333-8000",
     endereco_retirada: "Rodovia BR-470, KM 68 - Galpão 04, Indaial - SC, CEP 89080-000",
     cep_origem: "89080-000",
-    
+
     // Configurações de Integração de Frete (Melhor Envio, Frenet, Braspress, etc.)
     frete: {
       provedor: "melhorenvio", // 'melhorenvio', 'frenet', 'braspress', 'correios'
@@ -31,7 +31,7 @@ const INITIAL_DATA = {
         retirada_balcao: true
       }
     },
-    
+
     // Configurações de Gateway de Pagamento (Mercado Pago, Asaas, PIX Direto)
     pagamento: {
       provedor: "mercadopago", // 'mercadopago', 'asaas', 'pagarme', 'pix_direto'

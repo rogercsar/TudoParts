@@ -1483,6 +1483,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                                 <img
                                   src={p.imagem_url || (p.fotos && p.fotos[0]) || ''}
                                   alt=""
+                                  referrerPolicy="no-referrer"
                                   className="w-10 h-10 rounded-lg object-cover bg-slate-50 border border-slate-200"
                                 />
                               </td>
@@ -2598,6 +2599,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                                 <img
                                   src={fotoUrl}
                                   alt={`Slot ${slotIdx + 1}`}
+                                  referrerPolicy="no-referrer"
                                   className="w-full h-full object-cover"
                                 />
                                 <button

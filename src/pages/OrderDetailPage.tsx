@@ -295,6 +295,7 @@ export const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
                       <img
                         src={it.imagem_url}
                         alt={it.nome}
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
                     ) : (

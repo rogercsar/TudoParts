@@ -321,7 +321,7 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
               <div key={it.codigo} className="p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
                 <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
                   {it.imagem ? (
-                    <img src={it.imagem} alt="" className="w-full h-full object-cover" />
+                    <img src={it.imagem} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-[9px] text-slate-400 font-bold uppercase">Sem foto</span>
                   )}

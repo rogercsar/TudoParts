@@ -82,7 +82,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
         <div className="prod-gal">
           <div className="big">
             {activePhoto ? (
-              <img id="prodBig" src={activePhoto} alt={product.nome} />
+              <img id="prodBig" src={activePhoto} alt={product.nome} referrerPolicy="no-referrer" />
             ) : (
               <div className="text-xs font-bold text-slate-500 uppercase">Sem foto disponível</div>
             )}
@@ -99,7 +99,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
                   onClick={() => setActivePhoto(f)}
                   title={`Foto ${idx + 1}`}
                 >
-                  <img src={f} alt={`Ângulo ${idx + 1}`} />
+                  <img src={f} alt={`Ângulo ${idx + 1}`} referrerPolicy="no-referrer" />
                 </button>
               ))}
             </div>
