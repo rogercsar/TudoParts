@@ -387,28 +387,6 @@ ON CONFLICT (id) DO UPDATE SET
   cidade = EXCLUDED.cidade,
   uf = EXCLUDED.uf;
 
--- Clientes do E-commerce
-INSERT INTO clientes (
-  id, tipo_pessoa, nome, razao_social, nome_fantasia, documento, inscricao_estadual, email, senha, telefone, whatsapp, cep, endereco, numero, complemento, bairro, cidade, uf, segmento, maquinas_frota, total_pedidos, total_gasto
-) VALUES 
-  ('cli_101', 'PJ', 'Construtora Horizonte do Sul Ltda', 'CONSTRUTORA HORIZONTE DO SUL LTDA', 'Horizonte Obras & Pavimentação', '18.334.901/0001-44', '257.881.002', 'compras@horizontesul.com.br', '123456', '(47) 3451-9900', '(47) 99123-8899', '89219-600', 'Av. das Indústrias', '1400', 'Distrito Industrial', 'Zona Industrial Norte', 'Joinville', 'SC', 'Construção Civil & Terraplanagem', ARRAY['SDLG LG936L', 'SDLG LG958L', 'Motor Weichai WD10']::TEXT[], 3, 14280.5),
-  ('cli_102', 'PJ', 'Mineração Vale do Aço S/A', 'MINERACAO VALE DO ACO S/A', 'Vale do Aço Britas e Areia', '29.882.110/0001-92', '13.441.902-1', 'suprimentos@mineracaovaledoaco.com.br', '123456', '(65) 3682-1020', '(65) 99611-3000', '78110-000', 'Rodovia BR-163 / BR-364', 'Km 18', 'Usina 2', 'Distrito Industrial', 'Várzea Grande', 'MT', 'Mineração & Agregados', ARRAY['XCMG ZL50GN', 'LiuGong CLG856', 'Shantui SD16']::TEXT[], 5, 38940),
-  ('cli_103', 'PJ', 'Agropecuária Guimarães & Filhos', 'GUIMARAES & FILHOS AGROPECUARIA LTDA', 'Fazenda Rio das Pedras', '07.412.890/0001-33', '14.992.100-8', 'financeiro@fazendariodaspedras.com.br', '123456', '(65) 3045-8820', '(65) 99981-4455', '78125-000', 'Estrada da Guia', 'Km 12', 'Sede Fazenda', 'Zona Rural', 'Cuiabá', 'MT', 'Agronegócio / Grãos & Algodão', ARRAY['SDLG LG936L', 'LiuGong CLG835', 'Motor Cummins 6CTA']::TEXT[], 2, 9850)
-ON CONFLICT (documento) DO UPDATE SET
-  nome = EXCLUDED.nome,
-  razao_social = EXCLUDED.razao_social,
-  nome_fantasia = EXCLUDED.nome_fantasia,
-  email = EXCLUDED.email,
-  senha = EXCLUDED.senha,
-  telefone = EXCLUDED.telefone,
-  whatsapp = EXCLUDED.whatsapp,
-  cep = EXCLUDED.cep,
-  endereco = EXCLUDED.endereco,
-  cidade = EXCLUDED.cidade,
-  uf = EXCLUDED.uf,
-  segmento = EXCLUDED.segmento,
-  maquinas_frota = EXCLUDED.maquinas_frota;
-
 -- Catálogo Oficial (40 Produtos TudoParts)
 INSERT INTO produtos (
   id, codigo, part_number, nome, grupo, preco, estoque, fotos, imagem_url, maquinas, fabricante, observacao_catalogo, mais_vendido

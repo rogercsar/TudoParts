@@ -7,7 +7,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "server": "node server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:produtos": "node scripts/inserir-produtos-banco.js",
+    "db:limpar": "node scripts/limpar-mocks.js"
   },
   "keywords": [],
   "author": "",
