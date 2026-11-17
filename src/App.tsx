@@ -121,7 +121,16 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     api.getGroups()
-      .then((data) => setGroups(data.grupos || []))
+      .then((data) => {
+        const raw = data.grupos || [];
+        const normalizados: CategoryGroup[] = raw
+          .filter((g: any) => Boolean(g && (g.grupo || g.nome)))
+          .map((g: any) => ({
+            grupo: String(g.grupo || g.nome || '').trim(),
+            com_saldo: Number(g.com_saldo ?? g.qtd ?? 0)
+          }));
+        setGroups(normalizados);
+      })
       .catch((err) => console.error('Erro ao carregar grupos:', err));
   }, []);
 

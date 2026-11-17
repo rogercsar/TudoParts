@@ -37,7 +37,14 @@ const DEFAULT_GROUPS: CategoryGroup[] = [
 ];
 
 // Ícones exatos por categoria em SVG conforme estrutura de referência
-const renderCategoryIcon = (grupo: string) => {
+const renderCategoryIcon = (grupo?: string) => {
+  if (!grupo || typeof grupo !== 'string') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
+        <circle cx="12" cy="12" r="3"></circle>
+      </svg>
+    );
+  }
   const g = grupo.toUpperCase();
 
   if (g === 'MOTOR') {
@@ -210,15 +217,21 @@ export const StorePage: React.FC<StorePageProps> = ({
     api.getCategoryGroups()
       .then((d) => {
         if (d.grupos && d.grupos.length > 0) {
-          // Garante que todas as categorias da lista padrão estejam sempre presentes
           const map = new Map<string, number>();
           DEFAULT_GROUPS.forEach(g => map.set(g.grupo, g.com_saldo));
-          d.grupos.forEach((g: any) => map.set(g.grupo, g.com_saldo));
+          d.grupos.forEach((g: any) => {
+            const nomeGrupo = String(g.grupo || g.nome || '').trim();
+            if (nomeGrupo) {
+              map.set(nomeGrupo, Number(g.com_saldo ?? g.qtd ?? 0));
+            }
+          });
 
-          const merged: CategoryGroup[] = Array.from(map.entries()).map(([grupo, com_saldo]) => ({
-            grupo,
-            com_saldo
-          }));
+          const merged: CategoryGroup[] = Array.from(map.entries())
+            .filter(([grupo]) => Boolean(grupo))
+            .map(([grupo, com_saldo]) => ({
+              grupo,
+              com_saldo
+            }));
           setGroups(merged);
         }
       })

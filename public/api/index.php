@@ -265,14 +265,14 @@ if (preg_match('#^produtos/(.+)$#', $route, $m)) {
 // Grupos e Categorias
 if ($route === 'grupos') {
     $gruposPadrao = [
-        ['id' => '1', 'nome' => 'SISTEMA DE FREIOS', 'slug' => 'sistema-de-freios', 'icone' => 'Disc', 'destaque' => true],
-        ['id' => '2', 'nome' => 'FILTROS DE AR', 'slug' => 'filtros-de-ar', 'icone' => 'Wind', 'destaque' => true],
-        ['id' => '3', 'nome' => 'EIXO & TRANSMISSAO', 'slug' => 'eixo-e-transmissao', 'icone' => 'Layers', 'destaque' => true],
-        ['id' => '4', 'nome' => 'SISTEMA DE LUBRIFICACAO', 'slug' => 'sistema-de-lubrificacao', 'icone' => 'Droplet', 'destaque' => false],
-        ['id' => '5', 'nome' => 'FLUIDOS & QUIMICOS', 'slug' => 'fluidos-e-quimicos', 'icone' => 'Shield', 'destaque' => false],
-        ['id' => '6', 'nome' => 'TRANSMISSAO & CONVERSOR', 'slug' => 'transmissao-e-conversor', 'icone' => 'Cpu', 'destaque' => false],
-        ['id' => '7', 'nome' => 'MOTOR & COMPONENTES', 'slug' => 'motor-e-componentes', 'icone' => 'Zap', 'destaque' => true],
-        ['id' => '8', 'nome' => 'SISTEMA DE COMBUSTIVEL', 'slug' => 'sistema-de-combustivel', 'icone' => 'Flame', 'destaque' => false]
+        ['id' => '1', 'grupo' => 'SISTEMA DE FREIOS', 'nome' => 'SISTEMA DE FREIOS', 'slug' => 'sistema-de-freios', 'icone' => 'Disc', 'com_saldo' => 520, 'destaque' => true],
+        ['id' => '2', 'grupo' => 'FILTROS DE AR', 'nome' => 'FILTROS DE AR', 'slug' => 'filtros-de-ar', 'icone' => 'Wind', 'com_saldo' => 310, 'destaque' => true],
+        ['id' => '3', 'grupo' => 'EIXO & TRANSMISSAO', 'nome' => 'EIXO & TRANSMISSAO', 'slug' => 'eixo-e-transmissao', 'icone' => 'Layers', 'com_saldo' => 450, 'destaque' => true],
+        ['id' => '4', 'grupo' => 'SISTEMA DE LUBRIFICACAO', 'nome' => 'SISTEMA DE LUBRIFICACAO', 'slug' => 'sistema-de-lubrificacao', 'icone' => 'Droplet', 'com_saldo' => 190, 'destaque' => false],
+        ['id' => '5', 'grupo' => 'FLUIDOS & QUIMICOS', 'nome' => 'FLUIDOS & QUIMICOS', 'slug' => 'fluidos-e-quimicos', 'icone' => 'Shield', 'com_saldo' => 280, 'destaque' => false],
+        ['id' => '6', 'grupo' => 'TRANSMISSAO & CONVERSOR', 'nome' => 'TRANSMISSAO & CONVERSOR', 'slug' => 'transmissao-e-conversor', 'icone' => 'Cpu', 'com_saldo' => 160, 'destaque' => false],
+        ['id' => '7', 'grupo' => 'MOTOR & COMPONENTES', 'nome' => 'MOTOR & COMPONENTES', 'slug' => 'motor-e-componentes', 'icone' => 'Zap', 'com_saldo' => 640, 'destaque' => true],
+        ['id' => '8', 'grupo' => 'SISTEMA DE COMBUSTIVEL', 'nome' => 'SISTEMA DE COMBUSTIVEL', 'slug' => 'sistema-de-combustivel', 'icone' => 'Flame', 'com_saldo' => 220, 'destaque' => false]
     ];
     echo json_encode(['ok' => true, 'grupos' => $gruposPadrao]);
     exit;
