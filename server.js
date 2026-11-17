@@ -316,9 +316,25 @@ app.get('/api/v1/leads/exportar', (req, res) => {
 // ==========================================
 // ROTAS DE PRODUTOS
 // ==========================================
-// Redirecionamento de imagens remotas do catálogo
-app.use('/uploads/catalogo', (req, res) => {
-  res.redirect(`https://tms.orientepecas.com.br/uploads/catalogo${req.url}`);
+// Proxy transparente de imagens remotas do catálogo (evita bloqueio CORS/Hotlink na Locaweb)
+app.use('/uploads/catalogo', async (req, res) => {
+  const remoteUrl = `https://tms.orientepecas.com.br/uploads/catalogo${req.url}`;
+  try {
+    const upstream = await fetch(remoteUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Referer': 'https://tms.orientepecas.com.br/'
+      }
+    });
+    if (upstream.ok) {
+      const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      return res.send(buffer);
+    }
+  } catch (_) { }
+  return res.redirect(remoteUrl);
 });
 
 app.get('/api/v1/produtos', (req, res) => {
@@ -1747,13 +1763,13 @@ app.use((req, res, next) => {
   next();
 });
 
-// Inicialização do servidor (apenas se executado diretamente via terminal)
-if (require.main === module) {
+// Inicialização do servidor (Locaweb, cPanel Node.js, Phusion Passenger, PM2, Docker ou Local)
+if (!isServerless) {
   app.listen(PORT, () => {
     console.log(`\n==================================================`);
     console.log(` TudoParts E-commerce & Painel Administrativo`);
-    console.log(` Servidor Backend: http://localhost:${PORT}`);
-    console.log(` API Endpoints:    http://localhost:${PORT}/api/v1/produtos`);
+    console.log(` Servidor Hospedagem: http://localhost:${PORT}`);
+    console.log(` API Endpoints:       http://localhost:${PORT}/api/v1/produtos`);
     console.log(`==================================================\n`);
   });
 }

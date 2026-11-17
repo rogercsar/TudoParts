@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "server": "node server.js",
-    "start": "node server.js",
+    "start": "node app.js",
+    "locaweb:build": "tsc && vite build",
     "db:produtos": "node scripts/inserir-produtos-banco.js",
     "db:limpar": "node scripts/limpar-mocks.js"
   },
