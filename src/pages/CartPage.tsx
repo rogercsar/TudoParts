@@ -14,7 +14,8 @@ import {
   Copy,
   ExternalLink,
   AlertCircle,
-  User
+  User,
+  RefreshCw
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useLead } from '../context/LeadContext';
@@ -90,8 +91,70 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
   const cepLimpo = destinatario.cep.replace(/\D/g, '');
   const isForaDeMt = cepLimpo.length >= 2 && (!cepLimpo.startsWith('78') || (destinatario.uf && destinatario.uf.toUpperCase() !== 'MT'));
 
+  // Cotação em Tempo Real com Webservice SSW Carvalima Transportes
+  const [carvalimaQuote, setCarvalimaQuote] = useState<{
+    loading: boolean;
+    valor: number;
+    prazo_dias: number;
+    dias_uteis: number;
+    data_previsao?: string;
+    erro?: string;
+  }>({
+    loading: false,
+    valor: 46.80,
+    prazo_dias: 2,
+    dias_uteis: 2,
+  });
+
+  const calcularFreteCarvalima = async (cepParaCotar?: string) => {
+    const cepFinal = (cepParaCotar || destinatario.cep).replace(/\D/g, '');
+    if (cepFinal.length !== 8 || isForaDeMt) return;
+
+    setCarvalimaQuote((prev) => ({ ...prev, loading: true, erro: undefined }));
+    try {
+      let totalItens = 0;
+      for (const it of items) {
+        totalItens += it.qtd;
+      }
+      const res = await api.cotarFrete({
+        cep_destino: cepFinal,
+        valor_total: subtotal,
+        quantidade: totalItens,
+        peso: Math.max(1.5, totalItens * 1.2),
+        cnpj_destinatario: destinatario.cnpj ? destinatario.cnpj.replace(/\D/g, '') : undefined,
+      });
+
+      if (res.ok && res.valor > 0) {
+        setCarvalimaQuote({
+          loading: false,
+          valor: res.valor,
+          prazo_dias: res.prazo_dias || 2,
+          dias_uteis: res.dias_uteis || res.prazo_dias || 2,
+          data_previsao: res.data_previsao,
+        });
+      } else {
+        setCarvalimaQuote((prev) => ({
+          ...prev,
+          loading: false,
+          erro: res.erro || 'Cotação automática indisponível para este CEP.',
+        }));
+      }
+    } catch {
+      setCarvalimaQuote((prev) => ({
+        ...prev,
+        loading: false,
+      }));
+    }
+  };
+
+  useEffect(() => {
+    if (!isForaDeMt && cepLimpo.length === 8 && freightType === 'CARVALIMA') {
+      calcularFreteCarvalima(cepLimpo);
+    }
+  }, [subtotal, items.length, freightType]);
+
   // Cálculos de Frete
-  const valorFrete = freightType === 'CARVALIMA' ? 46.80 : 0;
+  const valorFrete = freightType === 'CARVALIMA' ? carvalimaQuote.valor : 0;
 
   // Cálculos de Pagamento (PIX tem 5% de desconto no subtotal de peças)
   const descontoPix = paymentMethod === 'pix' ? subtotal * 0.05 : 0;
@@ -119,6 +182,7 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
             }
           } else {
             onToast(`Endereço em Mato Grosso atualizado: ${d.localidade}/${ufDest}`);
+            calcularFreteCarvalima(limpo);
           }
         }
       } catch { }
@@ -411,11 +475,34 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 block leading-tight">
-                  Entrega direta em qualquer cidade de Mato Grosso com seguro total.
+                  Entrega direta em qualquer cidade de Mato Grosso com seguro total SSW.
                 </span>
-                <span className="font-display font-extrabold text-sm text-[#aa820a] block mt-2">
-                  R$ 46,80 · 1 a 2 dias úteis
-                </span>
+                {carvalimaQuote.loading ? (
+                  <span className="font-display font-bold text-xs text-amber-600 flex items-center gap-1.5 mt-2">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#aa820a]" />
+                    <span>Calculando via Webservice Carvalima...</span>
+                  </span>
+                ) : carvalimaQuote.erro ? (
+                  <div className="mt-2">
+                    <span className="font-display font-extrabold text-xs text-amber-700 block">
+                      R$ {carvalimaQuote.valor.toFixed(2)} (Taxa Estimada)
+                    </span>
+                    <span className="text-[10px] text-slate-500 block">
+                      {carvalimaQuote.erro}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mt-2">
+                    <span className="font-display font-extrabold text-sm text-[#aa820a] block">
+                      R$ {carvalimaQuote.valor.toFixed(2)} · {carvalimaQuote.dias_uteis || carvalimaQuote.prazo_dias} {(carvalimaQuote.dias_uteis || carvalimaQuote.prazo_dias) === 1 ? 'dia útil' : 'dias úteis'}
+                    </span>
+                    {carvalimaQuote.data_previsao && (
+                      <span className="text-[10px] text-slate-500 font-medium block">
+                        Previsão de entrega: {carvalimaQuote.data_previsao}
+                      </span>
+                    )}
+                  </div>
+                )}
               </button>
 
               {/* Opção 2: Entrar em Contato para Combinar Frete */}

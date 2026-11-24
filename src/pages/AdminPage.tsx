@@ -475,23 +475,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   };
 
   const handleTestFreight = async () => {
-    if (!config?.frete?.token_api) {
-      await showAlert({
-        title: 'Token Ausente',
-        message: 'Informe o Token da API de Frete para testar a integração.',
-        type: 'warning'
-      });
-      return;
-    }
     setTestingFreight(true);
     setTestFreightResult(null);
     try {
       const res = await api.testFreightApi({
-        provedor: config.frete.provedor,
-        token_api: config.frete.token_api,
-        cep_origem: config.frete.cep_origem,
+        provedor: config?.frete?.provedor || 'carvalima',
+        token_api: config?.frete?.token_api || '',
+        cep_origem: config?.frete?.cep_origem || '78132500',
       });
-      setTestFreightResult(`✓ ${res.mensagem}`);
+      if (res.ok) {
+        setTestFreightResult(`✓ ${res.mensagem}`);
+      } else {
+        setTestFreightResult(`✕ ${res.mensagem}`);
+      }
     } catch (err: any) {
       setTestFreightResult(`✕ Erro: ${err.message}`);
     } finally {
@@ -2186,9 +2182,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                         </div>
 
                         <div className="sm:col-span-2 lg:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Token de Acesso / Chave da API</label>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Token de Acesso / Chave da API (Opcional se Provedor Carvalima)</label>
                           <input
                             type="password"
+                            placeholder="Deixe em branco para usar as credenciais oficiais Carvalima (SSW)"
                             value={config.frete.token_api}
                             onChange={(e) =>
                               setConfig({ ...config, frete: { ...config.frete, token_api: e.target.value } })
@@ -2197,6 +2194,42 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                           />
                         </div>
                       </div>
+
+                      {/* Card Informativo de Conexão Carvalima SSW */}
+                      {config.frete.provedor === 'carvalima' && (
+                        <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-[#855d04] flex items-center gap-1.5">
+                              <Truck className="w-4 h-4 text-[#d4af37]" />
+                              <span>Webservice SSW Cotação · Carvalima Transportes</span>
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              WSDL ATIVO
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1">
+                            <div>
+                              <span className="text-slate-500 block">Domínio SSW:</span>
+                              <b className="font-mono text-slate-800">OTC</b>
+                            </div>
+                            <div>
+                              <span className="text-slate-500 block">Usuário:</span>
+                              <b className="font-mono text-slate-800">temtudo</b>
+                            </div>
+                            <div>
+                              <span className="text-slate-500 block">Cód. Tabela:</span>
+                              <b className="font-mono text-slate-800">001 (Percentual)</b>
+                            </div>
+                            <div>
+                              <span className="text-slate-500 block">CNPJ Pagador:</span>
+                              <b className="font-mono text-slate-800">64.343.943/0001-08</b>
+                            </div>
+                          </div>
+                          <div className="text-[10px] text-slate-500 font-mono pt-1 border-t border-amber-200/60 truncate">
+                            WSDL: https://ssw.inf.br/ws/sswCotacao/index.php?wsdl
+                          </div>
+                        </div>
+                      )}
 
                       <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200">
                         <button

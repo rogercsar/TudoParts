@@ -28,3 +28,15 @@ define('DB_PASS', 'Imigrantes20@2');
 // Charset recomendado
 define('DB_CHARSET', 'utf8mb4');
 
+// ----------------------------------------------------
+// Integração Oficial Carvalima Transportes (Webservice SSW)
+// ----------------------------------------------------
+define('CARVALIMA_DOMINIO', 'OTC');
+define('CARVALIMA_LOGIN', 'temtudo');
+define('CARVALIMA_SENHA', '158');
+define('CARVALIMA_COD_TABELA', '001');
+define('CARVALIMA_TIPO_TABELA', 'Percentual');
+define('CARVALIMA_CNPJ_PAGADOR', '64343943000108'); // CNPJ Oficial TudoParts
+define('CARVALIMA_CEP_ORIGEM', '78132500');         // Sede Várzea Grande - MT
+
+

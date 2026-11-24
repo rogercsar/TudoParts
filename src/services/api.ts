@@ -37,8 +37,30 @@ export const api = {
       body: JSON.stringify(config),
     }),
   getStats: () => request<{ ok: boolean; stats: any }>('/stats'),
-  testFreightApi: (data: { provedor: string; token_api: string; cep_origem: string }) =>
-    request<{ ok: boolean; mensagem: string }>('/config/testar-frete', {
+  testFreightApi: (data?: { provedor?: string; token_api?: string; cep_origem?: string; dominio?: string; login?: string; senha?: string; cep_destino?: string }) =>
+    request<{ ok: boolean; mensagem: string; cotacao?: any; detalhes?: any }>('/config/testar-frete', {
+      method: 'POST',
+      body: JSON.stringify(data || {}),
+    }),
+  cotarFrete: (data: {
+    cep_destino: string;
+    valor_total: number;
+    peso?: number;
+    quantidade?: number;
+    volume?: number;
+    cnpj_destinatario?: string;
+  }) =>
+    request<{
+      ok: boolean;
+      transportadora: string;
+      valor: number;
+      prazo_dias: number;
+      dias_uteis?: number;
+      data_previsao?: string;
+      alerta?: string | null;
+      erro?: string;
+      detalhes?: any;
+    }>('/frete/cotar', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

@@ -224,13 +224,262 @@ if ($route === 'upload' && $method === 'POST') {
 }
 
 // ----------------------------------------------------
+// INTEGRAÇÃO OFICIAL CARVALIMA TRANSPORTES (WEBSERVICE SSW)
+// ----------------------------------------------------
+function cotarCarvalimaSSW($dados) {
+    $dominio = defined('CARVALIMA_DOMINIO') ? CARVALIMA_DOMINIO : 'OTC';
+    $login = defined('CARVALIMA_LOGIN') ? CARVALIMA_LOGIN : 'temtudo';
+    $senha = defined('CARVALIMA_SENHA') ? CARVALIMA_SENHA : '158';
+    $cnpjPagador = defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '64343943000108';
+    $cepOrigem = defined('CARVALIMA_CEP_ORIGEM') ? intval(preg_replace('/\D/', '', CARVALIMA_CEP_ORIGEM)) : 78132500;
+
+    if (!empty($dados['dominio'])) $dominio = $dados['dominio'];
+    if (!empty($dados['login'])) $login = $dados['login'];
+    if (!empty($dados['senha'])) $senha = $dados['senha'];
+    if (!empty($dados['cnpj_pagador'])) $cnpjPagador = preg_replace('/\D/', '', $dados['cnpj_pagador']);
+    if (!empty($dados['cep_origem'])) $cepOrigem = intval(preg_replace('/\D/', '', $dados['cep_origem']));
+
+    $cepDestino = intval(preg_replace('/\D/', '', $dados['cep_destino'] ?? $dados['cep'] ?? ''));
+    if (!$cepDestino) {
+        return ['ok' => false, 'erro' => 'CEP de destino inválido ou não informado.'];
+    }
+
+    $valorNF = floatval($dados['valor_total'] ?? $dados['valorNF'] ?? $dados['valor'] ?? 100.0);
+    $quantidade = intval($dados['quantidade'] ?? $dados['volumes'] ?? 1);
+    if ($quantidade <= 0) $quantidade = 1;
+
+    $peso = floatval($dados['peso'] ?? 2.0);
+    if ($peso <= 0) $peso = 1.0;
+
+    $volume = floatval($dados['volume'] ?? 0.01);
+    if ($volume <= 0) $volume = 0.01;
+
+    $mercadoria = intval($dados['mercadoria'] ?? 1);
+    $cnpjDestinatario = preg_replace('/\D/', '', $dados['cnpj_destinatario'] ?? '');
+    $coletar = !empty($dados['coletar']) && strtoupper($dados['coletar']) === 'S' ? 'S' : 'N';
+    $entDificil = !empty($dados['entDificil']) && strtoupper($dados['entDificil']) === 'S' ? 'S' : 'N';
+    $destContribuinte = isset($dados['destContribuinte']) && strtoupper($dados['destContribuinte']) === 'N' ? 'N' : 'S';
+    $qtdePares = intval($dados['qtdePares'] ?? 0);
+    $altura = floatval($dados['altura'] ?? 0);
+    $largura = intval($dados['largura'] ?? 0);
+    $comprimento = intval($dados['comprimento'] ?? 0);
+    $fatorMultiplicador = intval($dados['fatorMultiplicador'] ?? 1);
+    $cnpjRemetente = preg_replace('/\D/', '', $dados['cnpj_remetente'] ?? $cnpjPagador);
+
+    $xmlString = null;
+
+    // 1. Tentar via SoapClient nativo do PHP se disponível
+    if (class_exists('SoapClient')) {
+        try {
+            $client = @new SoapClient("https://ssw.inf.br/ws/sswCotacao/index.php?wsdl", [
+                'trace' => 1,
+                'exceptions' => 1,
+                'connection_timeout' => 8,
+                'cache_wsdl' => WSDL_CACHE_NONE,
+                'ssl' => [
+                    'verify_peer' => false,
+                    'verify_peer_name' => false,
+                ]
+            ]);
+
+            $xmlString = $client->cotar(
+                $dominio,
+                $login,
+                $senha,
+                $cnpjPagador,
+                $cepOrigem,
+                $cepDestino,
+                $valorNF,
+                $quantidade,
+                $peso,
+                $volume,
+                $mercadoria,
+                $cnpjDestinatario,
+                $coletar,
+                $entDificil,
+                $destContribuinte,
+                $qtdePares,
+                $altura,
+                $largura,
+                $comprimento,
+                $fatorMultiplicador,
+                $cnpjRemetente
+            );
+        } catch (Exception $e) {
+            $xmlString = null;
+        }
+    }
+
+    // 2. Fallback direto via cURL SOAP 1.1 Envelope (100% à prova de falhas em hospedagem compartilhada)
+    if (!$xmlString) {
+        $soapUrl = "https://ssw.inf.br/ws/sswCotacao/index.php";
+        $soapBody = '<?xml version="1.0" encoding="utf-8"?>'
+            . '<soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:sswCotacao">'
+            . '<soapenv:Header/>'
+            . '<soapenv:Body>'
+            . '<urn:cotar soapenv:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+            . '<dominio xsi:type="xsd:string">' . htmlspecialchars($dominio) . '</dominio>'
+            . '<login xsi:type="xsd:string">' . htmlspecialchars($login) . '</login>'
+            . '<senha xsi:type="xsd:string">' . htmlspecialchars($senha) . '</senha>'
+            . '<cnpjPagador xsi:type="xsd:string">' . htmlspecialchars($cnpjPagador) . '</cnpjPagador>'
+            . '<cepOrigem xsi:type="xsd:integer">' . intval($cepOrigem) . '</cepOrigem>'
+            . '<cepDestino xsi:type="xsd:integer">' . intval($cepDestino) . '</cepDestino>'
+            . '<valorNF xsi:type="xsd:decimal">' . number_format($valorNF, 2, '.', '') . '</valorNF>'
+            . '<quantidade xsi:type="xsd:integer">' . intval($quantidade) . '</quantidade>'
+            . '<peso xsi:type="xsd:decimal">' . number_format($peso, 3, '.', '') . '</peso>'
+            . '<volume xsi:type="xsd:decimal">' . number_format($volume, 4, '.', '') . '</volume>'
+            . '<mercadoria xsi:type="xsd:integer">' . intval($mercadoria) . '</mercadoria>'
+            . '<cnpjDestinatario xsi:type="xsd:string">' . htmlspecialchars($cnpjDestinatario) . '</cnpjDestinatario>'
+            . '<coletar xsi:type="xsd:string">' . $coletar . '</coletar>'
+            . '<entDificil xsi:type="xsd:string">' . $entDificil . '</entDificil>'
+            . '<destContribuinte xsi:type="xsd:string">' . $destContribuinte . '</destContribuinte>'
+            . '<qtdePares xsi:type="xsd:integer">' . intval($qtdePares) . '</qtdePares>'
+            . '<altura xsi:type="xsd:decimal">' . number_format($altura, 2, '.', '') . '</altura>'
+            . '<largura xsi:type="xsd:integer">' . intval($largura) . '</largura>'
+            . '<comprimento xsi:type="xsd:integer">' . intval($comprimento) . '</comprimento>'
+            . '<fatorMultiplicador xsi:type="xsd:integer">' . intval($fatorMultiplicador) . '</fatorMultiplicador>'
+            . '<cnpjRemetente xsi:type="xsd:string">' . htmlspecialchars($cnpjRemetente) . '</cnpjRemetente>'
+            . '</urn:cotar>'
+            . '</soapenv:Body>'
+            . '</soapenv:Envelope>';
+
+        $ch = curl_init($soapUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $soapBody);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: text/xml; charset=utf-8',
+            'SOAPAction: "urn:sswCotacao#cotar"',
+            'Content-Length: ' . strlen($soapBody)
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode === 200 && !empty($response)) {
+            if (preg_match('/<cotarReturn[^>]*>(.*?)<\/cotarReturn>/is', $response, $matches)) {
+                $xmlString = html_entity_decode($matches[1]);
+            } else if (strpos($response, '<cotacao>') !== false) {
+                $xmlString = $response;
+            }
+        }
+    }
+
+    if (!$xmlString) {
+        return [
+            'ok' => false,
+            'erro' => 'Não foi possível estabelecer comunicação com o webservice da Carvalima (SSW).'
+        ];
+    }
+
+    try {
+        if (preg_match('/<cotacao[^>]*>(.*?)<\/cotacao>/is', $xmlString, $m)) {
+            $rawCotacao = "<cotacao>" . $m[1] . "</cotacao>";
+        } else {
+            $rawCotacao = $xmlString;
+        }
+
+        $xml = @simplexml_load_string($rawCotacao);
+        if (!$xml) {
+            $decoded = html_entity_decode($rawCotacao);
+            $xml = @simplexml_load_string($decoded);
+        }
+
+        if (!$xml) {
+            return [
+                'ok' => false,
+                'erro' => 'Falha ao interpretar a resposta XML da Carvalima.',
+                'raw' => $xmlString
+            ];
+        }
+
+        $codErro = isset($xml->erro) ? intval(trim((string)$xml->erro)) : -99;
+        $mensagem = isset($xml->mensagem) ? trim((string)$xml->mensagem) : '';
+
+        if ($codErro === -2 || $codErro === -1) {
+            return [
+                'ok' => false,
+                'codigo_erro' => $codErro,
+                'erro' => !empty($mensagem) ? $mensagem : 'Cotação não disponível para este CEP ou dados inválidos.'
+            ];
+        }
+
+        $totalFrete = isset($xml->totalFrete) ? floatval(trim((string)$xml->totalFrete)) : 0.0;
+        $prazo = isset($xml->prazo) ? intval(trim((string)$xml->prazo)) : 2;
+        $diasUteis = isset($xml->diasUteis) ? intval(trim((string)$xml->diasUteis)) : $prazo;
+        $dataPrevisao = isset($xml->dataPrevisao) ? trim((string)$xml->dataPrevisao) : '';
+
+        if (strlen($dataPrevisao) === 8) {
+            $dataPrevisaoFormatada = substr($dataPrevisao, 0, 2) . '/' . substr($dataPrevisao, 2, 2) . '/' . substr($dataPrevisao, 4, 4);
+        } else {
+            $dataPrevisaoFormatada = $dataPrevisao;
+        }
+
+        return [
+            'ok' => true,
+            'transportadora' => 'Carvalima Transportes Express',
+            'valor' => $totalFrete,
+            'prazo_dias' => $prazo,
+            'dias_uteis' => $diasUteis,
+            'data_previsao' => $dataPrevisaoFormatada,
+            'alerta' => ($codErro === 1 ? $mensagem : null),
+            'detalhes' => [
+                'frete_peso' => floatval($xml->fretePeso ?? 0),
+                'frete_valor' => floatval($xml->freteValor ?? 0),
+                'despacho' => floatval($xml->despacho ?? 0),
+                'cat' => floatval($xml->cat ?? 0),
+                'itr' => floatval($xml->itr ?? 0),
+                'gris' => floatval($xml->gris ?? 0),
+                'pedagio' => floatval($xml->pedagio ?? 0),
+                'impostos' => floatval($xml->impostos ?? 0),
+                'tabela' => (string)($xml->tabCalculo ?? '001 - Percentual')
+            ]
+        ];
+    } catch (Exception $e) {
+        return [
+            'ok' => false,
+            'erro' => 'Erro ao processar dados da cotação: ' . $e->getMessage()
+        ];
+    }
+}
+
+// ROTA: Cotação de Frete em Tempo Real (/api/v1/frete/cotar)
+if ($route === 'frete/cotar') {
+    $inputData = $method === 'POST' ? $body : $_GET;
+    $res = cotarCarvalimaSSW($inputData);
+    echo json_encode($res);
+    exit;
+}
+
+// ----------------------------------------------------
 // 2. TESTE DE FRETE E PAGAMENTO
 // ----------------------------------------------------
 if ($route === 'config/testar-frete' && $method === 'POST') {
-    echo json_encode([
-        'ok' => true,
-        'mensagem' => 'Integração de frete Carvalima Express & Transportadoras validada com sucesso!'
-    ]);
+    $testParams = array_merge([
+        'cep_destino' => '78005100', // CEP Central Cuiabá / MT
+        'valor_total' => 150.00,
+        'peso' => 2.0,
+        'quantidade' => 1
+    ], $body);
+
+    $cotacaoTeste = cotarCarvalimaSSW($testParams);
+
+    if ($cotacaoTeste['ok']) {
+        echo json_encode([
+            'ok' => true,
+            'mensagem' => 'Conexão com Webservice SSW Carvalima (Domínio: OTC, Usuário: temtudo, Tabela: 001) validada com sucesso! Cotação teste simulada: R$ ' . number_format($cotacaoTeste['valor'], 2, ',', '.') . ' (Prazo: ' . $cotacaoTeste['prazo_dias'] . ' dias úteis).',
+            'cotacao' => $cotacaoTeste
+        ]);
+    } else {
+        echo json_encode([
+            'ok' => false,
+            'mensagem' => 'Falha na comunicação com webservice Carvalima: ' . ($cotacaoTeste['erro'] ?? 'Erro desconhecido'),
+            'detalhes' => $cotacaoTeste
+        ]);
+    }
     exit;
 }
 
