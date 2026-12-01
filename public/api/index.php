@@ -612,6 +612,31 @@ if (($route === 'uniplus/validar-estoque' || $route === 'oniplus/validar-estoque
     exit;
 }
 
+if (($route === 'uniplus/saldo-estoque' || $route === 'oniplus/saldo-estoque') && $method === 'POST') {
+    $erpCfg = uniplusGetConfig($db);
+    $resSaldo = uniplusLancarSaldoEstoque($db, $erpCfg, $body);
+    if (!$resSaldo['ok']) {
+        http_response_code(400);
+    }
+    echo json_encode($resSaldo);
+    exit;
+}
+
+if (($route === 'uniplus/locais-estoque' || $route === 'oniplus/locais-estoque') && ($method === 'GET' || $method === 'POST')) {
+    $erpCfg = uniplusGetConfig($db, $method === 'POST' ? $body : []);
+    $resLocais = uniplusRequest($db, $erpCfg, '/public-api/v1/commons/localestoque', 'GET', null, ['offset' => 0, 'limit' => 50]);
+    if (!$resLocais['ok']) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'erro' => $resLocais['erro'] ?? 'Falha ao consultar locais de estoque no Uniplus.']);
+        exit;
+    }
+    echo json_encode([
+        'ok' => true,
+        'locais_estoque' => uniplusExtractList($resLocais['data'])
+    ]);
+    exit;
+}
+
 // ----------------------------------------------------
 // 4. USUÁRIOS & AUTENTICAÇÃO
 // ----------------------------------------------------

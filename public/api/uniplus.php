@@ -426,6 +426,7 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
     }
 
     // 2. Carregar mapa de saldos de estoque (/public-api/v2/saldo-estoque)
+    // Schema oficial SaldoEstoqueResponse: [{ "produto": "string", "saldo": 0, "saldoPrevisto": 0 }]
     $saldosMap = [];
     $saldosLidos = 0;
     if ($syncEstoque) {
@@ -436,17 +437,16 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
         }
 
         $saldoRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v2/saldo-estoque', $estoqueParams, 100, $maxPages, 0);
-        // Se o filtro por filial retornar 422 (campo com nome diferente na versão), tenta sem filtro
+        // Se o filtro por filial retornar 422 (SaldoEstoqueResponse expõe produto/saldo/saldoPrevisto), consulta sem filtro de filial
         if (!$saldoRes['ok'] && ($saldoRes['http_code'] ?? 0) === 422 && !empty($estoqueParams)) {
             $saldoRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v2/saldo-estoque', [], 100, $maxPages, 0);
         }
 
         if ($saldoRes['ok']) {
             foreach ($saldoRes['items'] as $s) {
-                $codProd = trim((string)($s['codigoProduto'] ?? $s['codigo'] ?? $s['produto'] ?? ''));
+                $codProd = trim((string)($s['produto'] ?? $s['codigoProduto'] ?? $s['codigo'] ?? ''));
                 if ($codProd === '') continue;
-                $qtd = floatval($s['saldoDisponivel'] ?? $s['saldo'] ?? $s['estoque'] ?? $s['quantidade'] ?? 0);
-                // Soma caso haja mais de um local de estoque para o mesmo produto na filial
+                $qtd = floatval($s['saldo'] ?? $s['saldoPrevisto'] ?? $s['saldoDisponivel'] ?? $s['estoque'] ?? $s['quantidade'] ?? 0);
                 if (!isset($saldosMap[$codProd])) {
                     $saldosMap[$codProd] = 0;
                 }
@@ -713,46 +713,74 @@ function uniplusEnviarPedidoDav($db, $cfg, $pedido) {
         }
     }
 
-    // 2. Monta itens do DAV
+    // 2. Monta itens do DAV conforme schema oficial DavItemApi (nrItem, produto, quantidade, precoUnitario, precoTotal)
     $itensPedido = is_array($pedido['itens'] ?? null) ? $pedido['itens'] : [];
     $itensDav = [];
     $nrItem = 1;
+    $somaItens = 0.0;
     foreach ($itensPedido as $it) {
         $qtd = floatval($it['quantidade'] ?? $it['qtd'] ?? 1);
         $vlrUnit = floatval($it['valor_unitario'] ?? $it['preco'] ?? 0);
-        $itensDav[] = [
+        $vlrTotalItem = round($qtd * $vlrUnit, 2);
+        $somaItens += $vlrTotalItem;
+        $itemObj = [
             'nrItem' => $nrItem++,
-            'codigoProduto' => (string)($it['codigo'] ?? ''),
-            'descricao' => (string)($it['nome'] ?? ''),
+            'produto' => (string)($it['codigo'] ?? ''),
             'quantidade' => $qtd,
-            'valorUnitario' => $vlrUnit,
-            'valorTotal' => round($qtd * $vlrUnit, 2)
+            'precoUnitario' => $vlrUnit,
+            'precoTotal' => $vlrTotalItem
         ];
+        if (!empty($it['nome'])) {
+            $itemObj['informacaoAdicional'] = substr((string)$it['nome'], 0, 120);
+        }
+        $itensDav[] = $itemObj;
     }
 
-    $filialNum = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '1'));
-    if ($filialNum === '') $filialNum = '1';
+    $filialStr = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '1'));
+    if ($filialStr === '') $filialStr = '1';
 
     $obs = 'Pedido E-commerce TudoParts ' . ($pedido['dav'] ?? $pedido['id'] ?? '');
     if (!empty($pedido['observacao_nf'])) {
         $obs .= ' | ' . $pedido['observacao_nf'];
     }
 
+    $valorFrete = floatval($pedido['frete']['valor'] ?? 0);
+    $valorDesconto = floatval($pedido['pagamento']['desconto'] ?? 0);
+    $valorTotalDav = floatval($pedido['total'] ?? ($somaItens + $valorFrete - $valorDesconto));
+
+    // Campos oficiais do schema DavApi (OpenAPI Uniplus v7.0.27)
     $payloadDav = [
-        'codigoFilial' => intval($filialNum),
+        'filial' => $filialStr,
+        'data' => date('Y-m-d'),
+        'codigoECommerce' => (string)($pedido['dav'] ?? $pedido['id'] ?? ''),
+        'origemVendaEcommerce' => 'TudoParts',
         'observacao' => $obs,
-        'valorFrete' => floatval($pedido['frete']['valor'] ?? 0),
-        'valorTotal' => floatval($pedido['total'] ?? 0),
+        'valor' => round($valorTotalDav, 2),
+        'valorFrete' => round($valorFrete, 2),
+        'desconto' => round($valorDesconto, 2),
         'itens' => $itensDav
     ];
 
     if ($codigoClienteUniplus !== null) {
-        $payloadDav['codigoCliente'] = $codigoClienteUniplus;
-    } elseif (!empty($cliente['nome'])) {
-        $payloadDav['nomeCliente'] = $cliente['nome'];
-        if (!empty($docLimpo)) {
-            $payloadDav['cnpjCpf'] = $docLimpo;
-        }
+        $payloadDav['cliente'] = (string)$codigoClienteUniplus;
+    }
+    if (!empty($cliente['nome'])) {
+        $payloadDav['nomeCliente'] = (string)$cliente['nome'];
+    }
+    if (!empty($docLimpo)) {
+        $payloadDav['cnpjCpfCliente'] = $docLimpo;
+    }
+
+    // Endereço de entrega do DAV (quando disponível)
+    $destino = $pedido['frete']['destino'] ?? $pedido['entrega'] ?? null;
+    if (is_array($destino)) {
+        if (!empty($destino['cep'])) $payloadDav['cepEntrega'] = preg_replace('/\D/', '', (string)$destino['cep']);
+        if (!empty($destino['endereco'])) $payloadDav['enderecoEntrega'] = (string)$destino['endereco'];
+        if (!empty($destino['numero'])) $payloadDav['numeroEntrega'] = (string)$destino['numero'];
+        if (!empty($destino['complemento'])) $payloadDav['complementoEntrega'] = (string)$destino['complemento'];
+        if (!empty($destino['bairro'])) $payloadDav['bairroEntrega'] = (string)$destino['bairro'];
+        if (!empty($destino['cidade'])) $payloadDav['cidadeEntrega'] = (string)$destino['cidade'];
+        if (!empty($destino['uf'])) $payloadDav['estadoEntrega'] = strtoupper((string)$destino['uf']);
     }
 
     // Conforme OpenAPI v7.0.27 oficial do Uniplus, o POST /public-api/v1/davs exige o envelope "dav"
@@ -815,10 +843,37 @@ function uniplusAlterarProduto($db, $cfg, $produtoData) {
 
 /**
  * Lança ajuste/saldo de estoque diretamente no ERP Uniplus (`POST /public-api/v2/saldo-estoque`).
- * Envia dentro do envelope obrigatório `"saldoEstoque"`.
+ * Schema oficial TabelaSaldoEstoque dentro do envelope obrigatório `"saldoEstoque"`:
+ *   { filial, localEstoque, produto, quantidade, variacao, custo, custoMedio }
  */
 function uniplusLancarSaldoEstoque($db, $cfg, $saldoData) {
-    $res = uniplusRequest($db, $cfg, '/public-api/v2/saldo-estoque', 'POST', ['saldoEstoque' => $saldoData]);
+    $produto = trim((string)($saldoData['produto'] ?? $saldoData['codigo'] ?? ''));
+    if ($produto === '') {
+        return ['ok' => false, 'erro' => 'Informe o código do produto para atualizar o saldo de estoque no Uniplus.'];
+    }
+
+    $filialStr = trim((string)($saldoData['filial'] ?? preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '1'))));
+    if ($filialStr === '') $filialStr = '1';
+
+    $localEstoque = trim((string)($saldoData['localEstoque'] ?? $saldoData['local_estoque'] ?? '1'));
+    if ($localEstoque === '') $localEstoque = '1';
+
+    $payload = [
+        'filial' => $filialStr,
+        'localEstoque' => $localEstoque,
+        'produto' => $produto,
+        'quantidade' => floatval($saldoData['quantidade'] ?? 0),
+        'variacao' => intval($saldoData['variacao'] ?? 0)
+    ];
+
+    if (isset($saldoData['custo']) && is_numeric($saldoData['custo'])) {
+        $payload['custo'] = floatval($saldoData['custo']);
+    }
+    if (isset($saldoData['custoMedio']) && is_numeric($saldoData['custoMedio'])) {
+        $payload['custoMedio'] = floatval($saldoData['custoMedio']);
+    }
+
+    $res = uniplusRequest($db, $cfg, '/public-api/v2/saldo-estoque', 'POST', ['saldoEstoque' => $payload]);
     if ($res['ok']) {
         $retData = is_array($res['data']) ? $res['data'] : [];
         $errosApi = $retData['erros'] ?? [];
@@ -841,7 +896,7 @@ function uniplusLancarSaldoEstoque($db, $cfg, $saldoData) {
 
 /**
  * Valida em tempo real o saldo de estoque dos itens do carrinho no ERP Uniplus (`GET /public-api/v2/saldo-estoque`)
- * e atualiza o espelho local no MySQL imediatamente.
+ * usando o filtro oficial `produto.eq={codigo}` e atualiza o espelho local no MySQL imediatamente.
  *
  * Em caso de indisponibilidade momentânea do ERP (timeout/rede), faz fail-open para não travar a venda.
  */
@@ -855,7 +910,6 @@ function uniplusValidarEstoqueItens($db, $cfg, $itens) {
         ];
     }
 
-    $filialFiltro = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? ''));
     $indisponiveis = [];
     $saldos = [];
     $consultados = 0;
@@ -866,21 +920,14 @@ function uniplusValidarEstoqueItens($db, $cfg, $itens) {
         $nomeItem = trim((string)($it['nome'] ?? $codigo));
         if ($codigo === '' || $qtdSolicitada <= 0) continue;
 
+        // Schema oficial SaldoEstoqueResponse: campos escalares { produto, saldo, saldoPrevisto }
         $params = [
-            'codigoProduto.eq' => $codigo,
+            'produto.eq' => $codigo,
             'offset' => 0,
             'limit' => 25
         ];
-        if (!empty($filialFiltro)) {
-            $params['filial.eq'] = $filialFiltro;
-        }
 
         $res = uniplusRequest($db, $cfg, '/public-api/v2/saldo-estoque', 'GET', null, $params);
-        if (!$res['ok'] && ($res['http_code'] ?? 0) === 422 && !empty($filialFiltro)) {
-            unset($params['filial.eq']);
-            $res = uniplusRequest($db, $cfg, '/public-api/v2/saldo-estoque', 'GET', null, $params);
-        }
-
         if (!$res['ok']) {
             // Fail-open: ERP momentaneamente fora do ar ou timeout não bloqueia a compra
             continue;
@@ -890,7 +937,7 @@ function uniplusValidarEstoqueItens($db, $cfg, $itens) {
         $lista = uniplusExtractList($res['data']);
         $disponivel = 0.0;
         foreach ($lista as $s) {
-            $disponivel += floatval($s['saldoDisponivel'] ?? $s['saldo'] ?? $s['estoque'] ?? $s['quantidade'] ?? 0);
+            $disponivel += floatval($s['saldo'] ?? $s['saldoPrevisto'] ?? $s['saldoDisponivel'] ?? $s['estoque'] ?? $s['quantidade'] ?? 0);
         }
         $disponivelInt = max(0, intval(floor($disponivel)));
         $saldos[$codigo] = $disponivelInt;
