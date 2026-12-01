@@ -472,16 +472,18 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
 
     // Carregar códigos já existentes na loja para saber o que atualizar/inserir
     $existentes = [];
-    $stmtEx = $db->query("SELECT codigo, preco, estoque FROM produtos");
+    $stmtEx = $db->query("SELECT codigo, preco, estoque, imagem_url, fotos FROM produtos");
     foreach ($stmtEx->fetchAll() as $row) {
         $existentes[trim((string)$row['codigo'])] = $row;
     }
 
+    $filialConfigLimpa = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? ''));
+
     $stmtInsert = $db->prepare("
         INSERT INTO produtos
-            (id, codigo, part_number, nome, grupo, preco, estoque, fotos, imagem_url, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, ativo)
+            (id, codigo, part_number, nome, grupo, preco, estoque, fotos, imagem_url, tags, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, observacao_catalogo, ativo)
         VALUES
-            (?, ?, ?, ?, ?, ?, ?, '[]', '', ?, ?, ?, ?, ?, ?, ?)
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
 
     foreach ($produtosUniplus as $p) {
@@ -492,22 +494,60 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
             continue;
         }
 
+        // Preço: prioriza preço específico da filial em `precos[]` (ProdutoApi oficial), depois `preco` raiz
         $preco = isset($p['preco']) ? floatval($p['preco']) : 0.0;
+        if (!empty($p['precos']) && is_array($p['precos']) && $filialConfigLimpa !== '') {
+            foreach ($p['precos'] as $pf) {
+                $pfFilial = preg_replace('/\D/', '', (string)($pf['filial'] ?? ''));
+                if ($pfFilial === $filialConfigLimpa && isset($pf['preco']) && floatval($pf['preco']) > 0) {
+                    $preco = floatval($pf['preco']);
+                    break;
+                }
+            }
+        }
+
         $ean = trim((string)($p['ean'] ?? $p['codigoBarras'] ?? ''));
         $partNumber = trim((string)($p['referencia'] ?? $p['codigoFabricante'] ?? $p['partNumber'] ?? $codigo));
-        $pesoKg = floatval($p['pesoBruto'] ?? $p['pesoLiquido'] ?? $p['peso'] ?? 0);
+        $pesoKg = floatval($p['pesoShop'] ?? $p['peso'] ?? $p['pesoBruto'] ?? $p['pesoLiquido'] ?? 0);
         $alturaCm = floatval($p['alturaShop'] ?? $p['altura'] ?? 0);
         $larguraCm = floatval($p['larguraShop'] ?? $p['largura'] ?? 0);
         $comprimentoCm = floatval($p['comprimentoShop'] ?? $p['comprimento'] ?? 0);
-        $fabricante = trim((string)($p['marca'] ?? $p['nomeMarca'] ?? $p['fabricante'] ?? ''));
+        $fabricante = trim((string)($p['nomeFornecedor'] ?? $p['marca'] ?? $p['nomeMarca'] ?? $p['fabricante'] ?? ''));
+        $observacao = trim((string)($p['descricaoShop'] ?? $p['infoShop'] ?? $p['observacao'] ?? $p['informacaoAdicional'] ?? ''));
 
-        $grupoCodigo = (string)($p['codigoGrupo'] ?? $p['idGrupo'] ?? $p['grupo'] ?? '');
-        $grupoNome = $gruposMap[$grupoCodigo] ?? trim((string)($p['nomeGrupo'] ?? $p['grupoDescricao'] ?? 'GERAL'));
+        // Grupo / Categoria (campos oficiais ProdutoApi: nomeGrupoProduto, codigoGrupoProduto, idGrupoProduto, categoriaEcommerce)
+        $grupoCodigo = (string)($p['codigoGrupoProduto'] ?? $p['idGrupoProduto'] ?? $p['codigoGrupo'] ?? $p['idGrupo'] ?? '');
+        $grupoNome = trim((string)($p['categoriaEcommerce']['nome'] ?? $p['nomeGrupoProduto'] ?? ($gruposMap[$grupoCodigo] ?? '') ?? $p['nomeGrupo'] ?? ''));
         if ($grupoNome === '') $grupoNome = 'GERAL';
 
-        // Verifica status ativo/inativo
+        // Imagens (campos oficiais ProdutoApi: caminhoImagem e imagens[].caminhoImagem)
+        $fotosUniplus = [];
+        if (!empty($p['caminhoImagem']) && filter_var($p['caminhoImagem'], FILTER_VALIDATE_URL)) {
+            $fotosUniplus[] = $p['caminhoImagem'];
+        }
+        if (!empty($p['imagens']) && is_array($p['imagens'])) {
+            foreach ($p['imagens'] as $imgObj) {
+                $imgUrl = trim((string)($imgObj['caminhoImagem'] ?? ''));
+                if ($imgUrl !== '' && filter_var($imgUrl, FILTER_VALIDATE_URL) && !in_array($imgUrl, $fotosUniplus)) {
+                    $fotosUniplus[] = $imgUrl;
+                }
+            }
+        }
+        $fotosUniplus = array_slice($fotosUniplus, 0, 3);
+        $imagemPrincipal = $fotosUniplus[0] ?? '';
+
+        // Tags oficiais do ProdutoApi (`tags: [{ codigo, name }]`)
+        $tagsUniplus = [];
+        if (!empty($p['tags']) && is_array($p['tags'])) {
+            foreach ($p['tags'] as $tg) {
+                $tgName = trim((string)($tg['name'] ?? $tg['nome'] ?? ''));
+                if ($tgName !== '') $tagsUniplus[] = $tgName;
+            }
+        }
+
+        // Verifica status ativo/inativo (`inativo`: 0 = ativo, 1 = inativo)
         $ativo = 1;
-        if (isset($p['inativo']) && ($p['inativo'] === true || $p['inativo'] === 1 || $p['inativo'] === 'S' || $p['inativo'] === '1')) {
+        if (isset($p['inativo']) && ($p['inativo'] === true || intval($p['inativo']) === 1 || $p['inativo'] === 'S')) {
             $ativo = 0;
         } elseif (isset($p['status']) && in_array(strtoupper((string)$p['status']), ['I', 'INATIVO', '0'])) {
             $ativo = 0;
@@ -553,6 +593,13 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
                 $sets[] = 'estoque = ?';
                 $vals[] = $estoque;
             }
+            // Só preenche foto vinda do Uniplus se o produto ainda estiver sem foto na loja
+            if ($imagemPrincipal !== '' && empty($existentes[$codigo]['imagem_url'])) {
+                $sets[] = 'imagem_url = ?';
+                $vals[] = $imagemPrincipal;
+                $sets[] = 'fotos = ?';
+                $vals[] = json_encode($fotosUniplus);
+            }
 
             $vals[] = $codigo;
             $sqlUpd = 'UPDATE produtos SET ' . implode(', ', $sets) . ' WHERE codigo = ?';
@@ -568,15 +615,19 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
                 $grupoNome,
                 $preco,
                 $estoque !== null ? $estoque : 0,
+                json_encode($fotosUniplus),
+                $imagemPrincipal,
+                json_encode($tagsUniplus),
                 $ean,
                 $alturaCm,
                 $larguraCm,
                 $comprimentoCm,
                 $pesoKg,
                 $fabricante,
+                $observacao,
                 $ativo
             ]);
-            $existentes[$codigo] = ['codigo' => $codigo, 'preco' => $preco, 'estoque' => $estoque ?? 0];
+            $existentes[$codigo] = ['codigo' => $codigo, 'preco' => $preco, 'estoque' => $estoque ?? 0, 'imagem_url' => $imagemPrincipal];
             $novos++;
         } else {
             $ignorados++;
@@ -704,18 +755,86 @@ function uniplusEnviarPedidoDav($db, $cfg, $pedido) {
         }
     }
 
-    $res = uniplusRequest($db, $cfg, '/public-api/v1/davs', 'POST', $payloadDav);
+    // Conforme OpenAPI v7.0.27 oficial do Uniplus, o POST /public-api/v1/davs exige o envelope "dav"
+    $res = uniplusRequest($db, $cfg, '/public-api/v1/davs', 'POST', ['dav' => $payloadDav]);
     if ($res['ok']) {
+        $retData = is_array($res['data']) ? $res['data'] : [];
+        $errosApi = $retData['erros'] ?? [];
+        if (!empty($errosApi) && is_array($errosApi)) {
+            return [
+                'ok' => false,
+                'erro' => implode('; ', array_map('strval', $errosApi)),
+                'retorno' => $retData
+            ];
+        }
         return [
             'ok' => true,
+            'codigo_gerado' => $retData['codigoGerado'] ?? null,
+            'avisos' => $retData['avisos'] ?? [],
             'mensagem' => 'DAV transmitido para o ERP Uniplus com sucesso.',
-            'retorno' => $res['data']
+            'retorno' => $retData
         ];
     }
 
     return [
         'ok' => false,
         'erro' => $res['erro'] ?? 'Falha ao enviar DAV para o Uniplus.',
+        'http_code' => $res['http_code'] ?? 0,
+        'retorno' => $res['data'] ?? null
+    ];
+}
+
+/**
+ * Altera campos específicos de um produto existente no ERP Uniplus (`PUT /public-api/v1/produtos`).
+ * Envia dentro do envelope obrigatório `"produto"`. Somente os campos informados são alterados.
+ */
+function uniplusAlterarProduto($db, $cfg, $produtoData) {
+    if (empty($produtoData['codigo'])) {
+        return ['ok' => false, 'erro' => 'O campo codigo é obrigatório para alterar produto no Uniplus.'];
+    }
+    $res = uniplusRequest($db, $cfg, '/public-api/v1/produtos', 'PUT', ['produto' => $produtoData]);
+    if ($res['ok']) {
+        $retData = is_array($res['data']) ? $res['data'] : [];
+        $errosApi = $retData['erros'] ?? [];
+        if (!empty($errosApi) && is_array($errosApi)) {
+            return ['ok' => false, 'erro' => implode('; ', array_map('strval', $errosApi)), 'retorno' => $retData];
+        }
+        return [
+            'ok' => true,
+            'codigo_gerado' => $retData['codigoGerado'] ?? $produtoData['codigo'],
+            'avisos' => $retData['avisos'] ?? [],
+            'retorno' => $retData
+        ];
+    }
+    return [
+        'ok' => false,
+        'erro' => $res['erro'] ?? 'Falha ao atualizar produto no Uniplus.',
+        'http_code' => $res['http_code'] ?? 0
+    ];
+}
+
+/**
+ * Lança ajuste/saldo de estoque diretamente no ERP Uniplus (`POST /public-api/v2/saldo-estoque`).
+ * Envia dentro do envelope obrigatório `"saldoEstoque"`.
+ */
+function uniplusLancarSaldoEstoque($db, $cfg, $saldoData) {
+    $res = uniplusRequest($db, $cfg, '/public-api/v2/saldo-estoque', 'POST', ['saldoEstoque' => $saldoData]);
+    if ($res['ok']) {
+        $retData = is_array($res['data']) ? $res['data'] : [];
+        $errosApi = $retData['erros'] ?? [];
+        if (!empty($errosApi) && is_array($errosApi)) {
+            return ['ok' => false, 'erro' => implode('; ', array_map('strval', $errosApi)), 'retorno' => $retData];
+        }
+        return [
+            'ok' => true,
+            'codigo_gerado' => $retData['codigoGerado'] ?? null,
+            'avisos' => $retData['avisos'] ?? [],
+            'retorno' => $retData
+        ];
+    }
+    return [
+        'ok' => false,
+        'erro' => $res['erro'] ?? 'Falha ao lançar saldo de estoque no Uniplus.',
         'http_code' => $res['http_code'] ?? 0
     ];
 }
