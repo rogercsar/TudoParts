@@ -114,6 +114,17 @@ export const api = {
     }),
   getOniPlusStatus: () =>
     request<{ ok: boolean; uniplus?: any; oniplus: any }>('/uniplus/status'),
+  validarEstoqueUniplus: (itens: Array<{ codigo: string; nome?: string; quantidade: number }>) =>
+    request<{
+      ok: boolean;
+      validado_ao_vivo: boolean;
+      erro?: string;
+      indisponiveis: Array<{ codigo: string; nome: string; solicitado: number; disponivel: number }>;
+      saldos: Record<string, number>;
+    }>('/uniplus/validar-estoque', {
+      method: 'POST',
+      body: JSON.stringify({ itens }),
+    }),
 
   // Produtos
   getProducts: (params: {

@@ -719,3 +719,104 @@ function uniplusEnviarPedidoDav($db, $cfg, $pedido) {
         'http_code' => $res['http_code'] ?? 0
     ];
 }
+
+/**
+ * Valida em tempo real o saldo de estoque dos itens do carrinho no ERP Uniplus (`GET /public-api/v2/saldo-estoque`)
+ * e atualiza o espelho local no MySQL imediatamente.
+ *
+ * Em caso de indisponibilidade momentânea do ERP (timeout/rede), faz fail-open para não travar a venda.
+ */
+function uniplusValidarEstoqueItens($db, $cfg, $itens) {
+    if (empty($cfg['ativo']) || empty($cfg['sincronizar_estoque']) || empty($cfg['endpoint']) || !is_array($itens) || empty($itens)) {
+        return [
+            'ok' => true,
+            'validado_ao_vivo' => false,
+            'indisponiveis' => [],
+            'saldos' => []
+        ];
+    }
+
+    $filialFiltro = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? ''));
+    $indisponiveis = [];
+    $saldos = [];
+    $consultados = 0;
+
+    foreach ($itens as $it) {
+        $codigo = trim((string)($it['codigo'] ?? ''));
+        $qtdSolicitada = intval($it['quantidade'] ?? $it['qtd'] ?? 1);
+        $nomeItem = trim((string)($it['nome'] ?? $codigo));
+        if ($codigo === '' || $qtdSolicitada <= 0) continue;
+
+        $params = [
+            'codigoProduto.eq' => $codigo,
+            'offset' => 0,
+            'limit' => 25
+        ];
+        if (!empty($filialFiltro)) {
+            $params['filial.eq'] = $filialFiltro;
+        }
+
+        $res = uniplusRequest($db, $cfg, '/public-api/v2/saldo-estoque', 'GET', null, $params);
+        if (!$res['ok'] && ($res['http_code'] ?? 0) === 422 && !empty($filialFiltro)) {
+            unset($params['filial.eq']);
+            $res = uniplusRequest($db, $cfg, '/public-api/v2/saldo-estoque', 'GET', null, $params);
+        }
+
+        if (!$res['ok']) {
+            // Fail-open: ERP momentaneamente fora do ar ou timeout não bloqueia a compra
+            continue;
+        }
+
+        $consultados++;
+        $lista = uniplusExtractList($res['data']);
+        $disponivel = 0.0;
+        foreach ($lista as $s) {
+            $disponivel += floatval($s['saldoDisponivel'] ?? $s['saldo'] ?? $s['estoque'] ?? $s['quantidade'] ?? 0);
+        }
+        $disponivelInt = max(0, intval(floor($disponivel)));
+        $saldos[$codigo] = $disponivelInt;
+
+        // Atualiza imediatamente o espelho local no MySQL
+        if ($db) {
+            try {
+                $stmtUpd = $db->prepare("UPDATE produtos SET estoque = ? WHERE codigo = ?");
+                $stmtUpd->execute([$disponivelInt, $codigo]);
+            } catch (Exception $e) {
+                error_log('Uniplus live stock mirror update error: ' . $e->getMessage());
+            }
+        }
+
+        if ($disponivelInt < $qtdSolicitada) {
+            $indisponiveis[] = [
+                'codigo' => $codigo,
+                'nome' => $nomeItem,
+                'solicitado' => $qtdSolicitada,
+                'disponivel' => $disponivelInt
+            ];
+        }
+    }
+
+    if (!empty($indisponiveis)) {
+        $detalhesTxt = [];
+        foreach ($indisponiveis as $ind) {
+            $detalhesTxt[] = $ind['disponivel'] <= 0
+                ? "{$ind['nome']} (cód. {$ind['codigo']}): esgotado no estoque"
+                : "{$ind['nome']} (cód. {$ind['codigo']}): apenas {$ind['disponivel']} un. disponível(is)";
+        }
+        return [
+            'ok' => false,
+            'validado_ao_vivo' => true,
+            'erro' => 'Estoque atualizado em tempo real no ERP Uniplus — ajuste os itens antes de finalizar: ' . implode('; ', $detalhesTxt) . '.',
+            'indisponiveis' => $indisponiveis,
+            'saldos' => $saldos
+        ];
+    }
+
+    return [
+        'ok' => true,
+        'validado_ao_vivo' => ($consultados > 0),
+        'indisponiveis' => [],
+        'saldos' => $saldos
+    ];
+}
+

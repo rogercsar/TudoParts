@@ -604,6 +604,14 @@ if (($route === 'uniplus/enviar-dav' || $route === 'oniplus/enviar-dav') && $met
     exit;
 }
 
+if (($route === 'uniplus/validar-estoque' || $route === 'oniplus/validar-estoque') && $method === 'POST') {
+    $erpCfg = uniplusGetConfig($db);
+    $itens = is_array($body['itens'] ?? null) ? $body['itens'] : [];
+    $valRes = uniplusValidarEstoqueItens($db, $erpCfg, $itens);
+    echo json_encode($valRes);
+    exit;
+}
+
 // ----------------------------------------------------
 // 4. USUÁRIOS & AUTENTICAÇÃO
 // ----------------------------------------------------
@@ -1009,6 +1017,19 @@ if ($route === 'pedidos-portal') {
 }
 
 if ($route === 'pedido' && $method === 'POST') {
+    // Validação de estoque ao vivo no ERP Uniplus antes de fechar o pedido (fail-open se ERP offline)
+    if (function_exists('uniplusGetConfig') && function_exists('uniplusValidarEstoqueItens')) {
+        $erpCfgVal = uniplusGetConfig($db);
+        if (!empty($erpCfgVal['ativo']) && !empty($erpCfgVal['sincronizar_estoque'])) {
+            $valEst = uniplusValidarEstoqueItens($db, $erpCfgVal, $body['itens'] ?? []);
+            if (!$valEst['ok']) {
+                http_response_code(409);
+                echo json_encode($valEst);
+                exit;
+            }
+        }
+    }
+
     $davNum = 9000 + rand(100, 999);
     $body['id'] = (string) $davNum;
     $body['dav'] = "DAV-$davNum";

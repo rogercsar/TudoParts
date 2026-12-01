@@ -212,6 +212,24 @@ export const CartPage: React.FC<CartPageProps> = ({ onBack, onNavigateOrders, on
     setSubmitting(true);
 
     try {
+      // Validação de estoque ao vivo no ERP Uniplus (quando ativo; fail-open se offline)
+      try {
+        const valEst = await api.validarEstoqueUniplus(
+          items.map((i) => ({ codigo: i.codigo, nome: i.nome, quantidade: i.qtd }))
+        );
+        if (valEst && valEst.ok === false && valEst.erro) {
+          await showAlert({
+            title: 'Estoque Atualizado no ERP',
+            message: valEst.erro,
+            type: 'warning'
+          });
+          setSubmitting(false);
+          return;
+        }
+      } catch {
+        // Se a validação ao vivo falhar por rede, segue normalmente com o estoque local
+      }
+
       let transportadoraNome = 'Carvalima Transportes Express (Linha Mato Grosso)';
       if (freightType === 'COMBINAR') {
         transportadoraNome = 'A Combinar com Cliente / Transportadora Própria (FOB)';

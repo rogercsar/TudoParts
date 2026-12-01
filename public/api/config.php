@@ -48,6 +48,8 @@ define('UNIPLUS_AUTH_CODE', '');   // Código de Autorização Base64 (Uniplus W
 define('UNIPLUS_CONTA', '');       // Opcional: client_id (Conta) caso não informe o código Base64 pronto
 define('UNIPLUS_CHAVE_ACESSO', '');// Opcional: client_secret (Chave de acesso)
 define('UNIPLUS_FILIAL_ID', '1');  // Código numérico da Filial no Uniplus
+define('UNIPLUS_CRON_TOKEN', 'tp_uniplus_sync_2026'); // Token de segurança para rodar api/cron_uniplus.php via URL agendada
+
 
 
 

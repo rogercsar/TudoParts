@@ -2660,6 +2660,36 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                         </div>
                       </div>
 
+                      {/* Agendamento Automático (Cron Locaweb) + Arquitetura Híbrida */}
+                      <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-emerald-900">
+                            Arquitetura Híbrida Ativa: Espelho MySQL + Validação ao Vivo no Checkout
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            CRON LOCAWEB PRONTO
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-emerald-800 leading-relaxed">
+                          O Uniplus é a fonte oficial de cadastro, preços e estoque. O MySQL mantém o espelho rápido da vitrine (preservando fotos, tags e máquinas), e o checkout consulta <code>/v2/saldo-estoque</code> ao vivo antes de fechar o pedido. Para atualizar automaticamente a cada 15 ou 30 minutos no Painel da Locaweb (Tarefas Agendadas / Cron), use a URL:
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <code className="flex-1 min-w-[240px] px-3 py-2 rounded-xl bg-white border border-emerald-200 text-[11px] font-mono text-slate-800 break-all">
+                            https://tudopartsecia.com.br/api/cron_uniplus.php?token=tp_uniplus_sync_2026
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText('https://tudopartsecia.com.br/api/cron_uniplus.php?token=tp_uniplus_sync_2026');
+                              onToast('URL do Cron Uniplus copiada!');
+                            }}
+                            className="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 cursor-pointer transition-colors"
+                          >
+                            Copiar URL Cron
+                          </button>
+                        </div>
+                      </div>
+
                       {/* Opções de Sincronização */}
                       <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                         <span className="text-xs font-bold text-slate-800 block mb-2">Módulos Sincronizados com o ERP Uniplus:</span>
