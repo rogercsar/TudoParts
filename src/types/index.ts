@@ -190,6 +190,10 @@ export interface FreightApiConfig {
   cep_origem: string;
   prazo_adicional_dias: number;
   margem_adicional_pct: number;
+  carvalima_dominio?: string;
+  carvalima_login?: string;
+  carvalima_senha?: string;
+  carvalima_cnpj_pagador?: string;
   modalidades: {
     carvalima: boolean;
     combinar_frete: boolean;

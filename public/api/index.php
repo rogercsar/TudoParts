@@ -234,18 +234,40 @@ if ($route === 'upload' && $method === 'POST') {
 // ----------------------------------------------------
 function cotarCarvalimaSSW($dados)
 {
+    global $db;
     $dominio = defined('CARVALIMA_DOMINIO') ? CARVALIMA_DOMINIO : 'OTC';
     $login = defined('CARVALIMA_LOGIN') ? CARVALIMA_LOGIN : 'temtudo';
     $senha = defined('CARVALIMA_SENHA') ? CARVALIMA_SENHA : '158';
     $cnpjPagador = defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '64343943000108';
     $cepOrigem = defined('CARVALIMA_CEP_ORIGEM') ? intval(preg_replace('/\D/', '', CARVALIMA_CEP_ORIGEM)) : 78132500;
 
+    // Carrega credenciais customizadas salvas no Painel Admin (MySQL config.frete) se existirem
+    if ($db) {
+        try {
+            $stmtF = $db->query("SELECT dados FROM config WHERE id = 'config_principal' LIMIT 1");
+            $rowF = $stmtF->fetch();
+            if ($rowF && !empty($rowF['dados'])) {
+                $cfgAll = json_decode($rowF['dados'], true);
+                $freteCfg = $cfgAll['frete'] ?? null;
+                if (is_array($freteCfg)) {
+                    if (!empty($freteCfg['carvalima_dominio'])) $dominio = trim($freteCfg['carvalima_dominio']);
+                    if (!empty($freteCfg['carvalima_login'])) $login = trim($freteCfg['carvalima_login']);
+                    if (!empty($freteCfg['carvalima_senha'])) $senha = trim($freteCfg['carvalima_senha']);
+                    if (!empty($freteCfg['carvalima_cnpj_pagador'])) $cnpjPagador = preg_replace('/\D/', '', $freteCfg['carvalima_cnpj_pagador']);
+                    if (!empty($freteCfg['cep_origem'])) $cepOrigem = intval(preg_replace('/\D/', '', $freteCfg['cep_origem']));
+                }
+            }
+        } catch (Exception $e) {
+            error_log('Carvalima config load: ' . $e->getMessage());
+        }
+    }
+
     if (!empty($dados['dominio']))
-        $dominio = $dados['dominio'];
+        $dominio = trim($dados['dominio']);
     if (!empty($dados['login']))
-        $login = $dados['login'];
+        $login = trim($dados['login']);
     if (!empty($dados['senha']))
-        $senha = $dados['senha'];
+        $senha = trim($dados['senha']);
     if (!empty($dados['cnpj_pagador']))
         $cnpjPagador = preg_replace('/\D/', '', $dados['cnpj_pagador']);
     if (!empty($dados['cep_origem']))
@@ -325,11 +347,11 @@ function cotarCarvalimaSSW($dados)
         }
     }
 
-    // 2. Fallback direto via cURL SOAP 1.1 Envelope (100% à prova de falhas em hospedagem compartilhada)
+    // 2. Fallback direto via cURL SOAP 1.1 Envelope (100% fiel ao WSDL oficial urn:sswinfbr.sswCotacao)
     if (!$xmlString) {
         $soapUrl = "https://ssw.inf.br/ws/sswCotacao/index.php";
         $soapBody = '<?xml version="1.0" encoding="utf-8"?>'
-            . '<soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:sswCotacao">'
+            . '<soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:sswinfbr.sswCotacao">'
             . '<soapenv:Header/>'
             . '<soapenv:Body>'
             . '<urn:cotar soapenv:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
@@ -350,8 +372,8 @@ function cotarCarvalimaSSW($dados)
             . '<destContribuinte xsi:type="xsd:string">' . $destContribuinte . '</destContribuinte>'
             . '<qtdePares xsi:type="xsd:integer">' . intval($qtdePares) . '</qtdePares>'
             . '<altura xsi:type="xsd:decimal">' . number_format($altura, 2, '.', '') . '</altura>'
-            . '<largura xsi:type="xsd:integer">' . intval($largura) . '</largura>'
-            . '<comprimento xsi:type="xsd:integer">' . intval($comprimento) . '</comprimento>'
+            . '<largura xsi:type="xsd:decimal">' . number_format($largura, 2, '.', '') . '</largura>'
+            . '<comprimento xsi:type="xsd:decimal">' . number_format($comprimento, 2, '.', '') . '</comprimento>'
             . '<fatorMultiplicador xsi:type="xsd:integer">' . intval($fatorMultiplicador) . '</fatorMultiplicador>'
             . '<cnpjRemetente xsi:type="xsd:string">' . htmlspecialchars($cnpjRemetente) . '</cnpjRemetente>'
             . '</urn:cotar>'
@@ -362,11 +384,11 @@ function cotarCarvalimaSSW($dados)
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $soapBody);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
             'Content-Type: text/xml; charset=utf-8',
-            'SOAPAction: "urn:sswCotacao#cotar"',
+            'SOAPAction: "urn:sswinfbr.sswCotacao#cotacao"',
             'Content-Length: ' . strlen($soapBody)
         ]);
 
@@ -375,8 +397,8 @@ function cotarCarvalimaSSW($dados)
         curl_close($ch);
 
         if ($httpCode === 200 && !empty($response)) {
-            if (preg_match('/<cotarReturn[^>]*>(.*?)<\/cotarReturn>/is', $response, $matches)) {
-                $xmlString = html_entity_decode($matches[1]);
+            if (preg_match('/<(?:cotarReturn|return)[^>]*>(.*?)<\/(?:cotarReturn|return)>/is', $response, $matches)) {
+                $xmlString = html_entity_decode($matches[1], ENT_QUOTES | ENT_XML1, 'UTF-8');
             } else if (strpos($response, '<cotacao>') !== false) {
                 $xmlString = $response;
             }
@@ -489,9 +511,11 @@ if ($route === 'config/testar-frete' && $method === 'POST') {
             'cotacao' => $cotacaoTeste
         ]);
     } else {
+        $msgErro = 'Falha na comunicação com webservice Carvalima: ' . ($cotacaoTeste['erro'] ?? 'Erro desconhecido');
         echo json_encode([
             'ok' => false,
-            'mensagem' => 'Falha na comunicação com webservice Carvalima: ' . ($cotacaoTeste['erro'] ?? 'Erro desconhecido'),
+            'erro' => $msgErro,
+            'mensagem' => $msgErro,
             'detalhes' => $cotacaoTeste
         ]);
     }

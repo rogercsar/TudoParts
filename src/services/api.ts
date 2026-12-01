@@ -23,7 +23,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok === false) {
-    throw new Error(data.erro || `Erro de comunicação: HTTP ${res.status}`);
+    throw new Error(data.erro || data.mensagem || `Erro de comunicação: HTTP ${res.status}`);
   }
   return data;
 }
@@ -37,8 +37,17 @@ export const api = {
       body: JSON.stringify(config),
     }),
   getStats: () => request<{ ok: boolean; stats: any }>('/stats'),
-  testFreightApi: (data?: { provedor?: string; token_api?: string; cep_origem?: string; dominio?: string; login?: string; senha?: string; cep_destino?: string }) =>
-    request<{ ok: boolean; mensagem: string; cotacao?: any; detalhes?: any }>('/config/testar-frete', {
+  testFreightApi: (data?: {
+    provedor?: string;
+    token_api?: string;
+    cep_origem?: string;
+    dominio?: string;
+    login?: string;
+    senha?: string;
+    cnpj_pagador?: string;
+    cep_destino?: string;
+  }) =>
+    request<{ ok: boolean; mensagem: string; erro?: string; cotacao?: any; detalhes?: any }>('/config/testar-frete', {
       method: 'POST',
       body: JSON.stringify(data || {}),
     }),

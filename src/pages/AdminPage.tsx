@@ -507,11 +507,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
         provedor: config?.frete?.provedor || 'carvalima',
         token_api: config?.frete?.token_api || '',
         cep_origem: config?.frete?.cep_origem || '78132500',
+        dominio: config?.frete?.carvalima_dominio || 'OTC',
+        login: config?.frete?.carvalima_login || 'temtudo',
+        senha: config?.frete?.carvalima_senha || '158',
+        cnpj_pagador: config?.frete?.carvalima_cnpj_pagador || '64.343.943/0001-08',
       });
       if (res.ok) {
         setTestFreightResult(`✓ ${res.mensagem}`);
       } else {
-        setTestFreightResult(`✕ ${res.mensagem}`);
+        setTestFreightResult(`✕ ${res.erro || res.mensagem}`);
       }
     } catch (err: any) {
       setTestFreightResult(`✕ Erro: ${err.message}`);
@@ -2249,38 +2253,70 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                         </div>
                       </div>
 
-                      {/* Card Informativo de Conexão Carvalima SSW */}
+                      {/* Card de Credenciais Carvalima SSW (Editável) */}
                       {config.frete.provedor === 'carvalima' && (
-                        <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+                        <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-3">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-[#855d04] flex items-center gap-1.5">
                               <Truck className="w-4 h-4 text-[#d4af37]" />
-                              <span>Webservice SSW Cotação · Carvalima Transportes</span>
+                              <span>Webservice SSW Cotação · Carvalima Transportes (Tabela 001 - Percentual)</span>
                             </span>
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                               WSDL ATIVO
                             </span>
                           </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                             <div>
-                              <span className="text-slate-500 block">Domínio SSW:</span>
-                              <b className="font-mono text-slate-800">OTC</b>
+                              <label className="text-[11px] font-bold text-slate-600 block mb-1">Domínio SSW</label>
+                              <input
+                                type="text"
+                                value={config.frete.carvalima_dominio ?? 'OTC'}
+                                onChange={(e) =>
+                                  setConfig({ ...config, frete: { ...config.frete, carvalima_dominio: e.target.value } })
+                                }
+                                placeholder="OTC"
+                                className="w-full h-9 px-2.5 bg-white border border-amber-200 rounded-xl text-xs font-mono text-slate-900 outline-none focus:border-[#d4af37]"
+                              />
                             </div>
                             <div>
-                              <span className="text-slate-500 block">Usuário:</span>
-                              <b className="font-mono text-slate-800">temtudo</b>
+                              <label className="text-[11px] font-bold text-slate-600 block mb-1">Usuário SSW</label>
+                              <input
+                                type="text"
+                                value={config.frete.carvalima_login ?? 'temtudo'}
+                                onChange={(e) =>
+                                  setConfig({ ...config, frete: { ...config.frete, carvalima_login: e.target.value } })
+                                }
+                                placeholder="temtudo"
+                                className="w-full h-9 px-2.5 bg-white border border-amber-200 rounded-xl text-xs font-mono text-slate-900 outline-none focus:border-[#d4af37]"
+                              />
                             </div>
                             <div>
-                              <span className="text-slate-500 block">Cód. Tabela:</span>
-                              <b className="font-mono text-slate-800">001 (Percentual)</b>
+                              <label className="text-[11px] font-bold text-slate-600 block mb-1">Senha SSW</label>
+                              <input
+                                type="password"
+                                value={config.frete.carvalima_senha ?? '158'}
+                                onChange={(e) =>
+                                  setConfig({ ...config, frete: { ...config.frete, carvalima_senha: e.target.value } })
+                                }
+                                placeholder="158"
+                                className="w-full h-9 px-2.5 bg-white border border-amber-200 rounded-xl text-xs font-mono text-slate-900 outline-none focus:border-[#d4af37]"
+                              />
                             </div>
                             <div>
-                              <span className="text-slate-500 block">CNPJ Pagador:</span>
-                              <b className="font-mono text-slate-800">64.343.943/0001-08</b>
+                              <label className="text-[11px] font-bold text-slate-600 block mb-1">CNPJ Pagador da Tabela (OPC 426)</label>
+                              <input
+                                type="text"
+                                value={config.frete.carvalima_cnpj_pagador ?? '64.343.943/0001-08'}
+                                onChange={(e) =>
+                                  setConfig({ ...config, frete: { ...config.frete, carvalima_cnpj_pagador: e.target.value } })
+                                }
+                                placeholder="CNPJ autorizado na Carvalima"
+                                className="w-full h-9 px-2.5 bg-white border border-amber-200 rounded-xl text-xs font-mono text-slate-900 outline-none focus:border-[#d4af37]"
+                              />
                             </div>
                           </div>
                           <div className="text-[10px] text-slate-500 font-mono pt-1 border-t border-amber-200/60 truncate">
-                            WSDL: https://ssw.inf.br/ws/sswCotacao/index.php?wsdl
+                            WSDL: https://ssw.inf.br/ws/sswCotacao/index.php?wsdl · Informe o CNPJ vinculado ao usuário na Carvalima (OPC 426)
                           </div>
                         </div>
                       )}
