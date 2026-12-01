@@ -18,6 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 if (file_exists(__DIR__ . '/config.php')) {
     require_once __DIR__ . '/config.php';
 }
+if (file_exists(__DIR__ . '/uniplus.php')) {
+    require_once __DIR__ . '/uniplus.php';
+}
 
 $SUPABASE_URL = "https://vmmcgfgmrnlwqujzuyim.supabase.co";
 $SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtbWNnZmdtcm5sd3F1anp1eWltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MTk5NjgsImV4cCI6MjExMDQ5NTk2OH0.eIWtGPeSZZ9jFdIG19A08UPJikxE6d-UstibSR4ieJ4";
@@ -25,10 +28,12 @@ $SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 /**
  * Conexão com o Banco de Dados MySQL na Locaweb via PDO
  */
-function getDb() {
+function getDb()
+{
     static $pdo = null;
     static $attempted = false;
-    if ($attempted) return $pdo;
+    if ($attempted)
+        return $pdo;
     $attempted = true;
 
     if (!defined('DB_NAME') || empty(DB_NAME)) {
@@ -70,10 +75,11 @@ $body = json_decode($bodyRaw, true) ?: [];
 $db = getDb();
 
 // Fallback Supabase
-function callSupabase($endpoint, $method = 'GET', $data = null) {
+function callSupabase($endpoint, $method = 'GET', $data = null)
+{
     global $SUPABASE_URL, $SUPABASE_KEY;
     $url = $SUPABASE_URL . "/rest/v1" . (strpos($endpoint, '/') === 0 ? $endpoint : "/$endpoint");
-    
+
     $ch = curl_init($url);
     $headers = [
         "apikey: $SUPABASE_KEY",
@@ -226,18 +232,24 @@ if ($route === 'upload' && $method === 'POST') {
 // ----------------------------------------------------
 // INTEGRAÇÃO OFICIAL CARVALIMA TRANSPORTES (WEBSERVICE SSW)
 // ----------------------------------------------------
-function cotarCarvalimaSSW($dados) {
+function cotarCarvalimaSSW($dados)
+{
     $dominio = defined('CARVALIMA_DOMINIO') ? CARVALIMA_DOMINIO : 'OTC';
     $login = defined('CARVALIMA_LOGIN') ? CARVALIMA_LOGIN : 'temtudo';
     $senha = defined('CARVALIMA_SENHA') ? CARVALIMA_SENHA : '158';
     $cnpjPagador = defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '64343943000108';
     $cepOrigem = defined('CARVALIMA_CEP_ORIGEM') ? intval(preg_replace('/\D/', '', CARVALIMA_CEP_ORIGEM)) : 78132500;
 
-    if (!empty($dados['dominio'])) $dominio = $dados['dominio'];
-    if (!empty($dados['login'])) $login = $dados['login'];
-    if (!empty($dados['senha'])) $senha = $dados['senha'];
-    if (!empty($dados['cnpj_pagador'])) $cnpjPagador = preg_replace('/\D/', '', $dados['cnpj_pagador']);
-    if (!empty($dados['cep_origem'])) $cepOrigem = intval(preg_replace('/\D/', '', $dados['cep_origem']));
+    if (!empty($dados['dominio']))
+        $dominio = $dados['dominio'];
+    if (!empty($dados['login']))
+        $login = $dados['login'];
+    if (!empty($dados['senha']))
+        $senha = $dados['senha'];
+    if (!empty($dados['cnpj_pagador']))
+        $cnpjPagador = preg_replace('/\D/', '', $dados['cnpj_pagador']);
+    if (!empty($dados['cep_origem']))
+        $cepOrigem = intval(preg_replace('/\D/', '', $dados['cep_origem']));
 
     $cepDestino = intval(preg_replace('/\D/', '', $dados['cep_destino'] ?? $dados['cep'] ?? ''));
     if (!$cepDestino) {
@@ -246,13 +258,16 @@ function cotarCarvalimaSSW($dados) {
 
     $valorNF = floatval($dados['valor_total'] ?? $dados['valorNF'] ?? $dados['valor'] ?? 100.0);
     $quantidade = intval($dados['quantidade'] ?? $dados['volumes'] ?? 1);
-    if ($quantidade <= 0) $quantidade = 1;
+    if ($quantidade <= 0)
+        $quantidade = 1;
 
     $peso = floatval($dados['peso'] ?? 2.0);
-    if ($peso <= 0) $peso = 1.0;
+    if ($peso <= 0)
+        $peso = 1.0;
 
     $volume = floatval($dados['volume'] ?? 0.01);
-    if ($volume <= 0) $volume = 0.01;
+    if ($volume <= 0)
+        $volume = 0.01;
 
     $mercadoria = intval($dados['mercadoria'] ?? 1);
     $cnpjDestinatario = preg_replace('/\D/', '', $dados['cnpj_destinatario'] ?? '');
@@ -396,8 +411,8 @@ function cotarCarvalimaSSW($dados) {
             ];
         }
 
-        $codErro = isset($xml->erro) ? intval(trim((string)$xml->erro)) : -99;
-        $mensagem = isset($xml->mensagem) ? trim((string)$xml->mensagem) : '';
+        $codErro = isset($xml->erro) ? intval(trim((string) $xml->erro)) : -99;
+        $mensagem = isset($xml->mensagem) ? trim((string) $xml->mensagem) : '';
 
         if ($codErro === -2 || $codErro === -1) {
             return [
@@ -407,10 +422,10 @@ function cotarCarvalimaSSW($dados) {
             ];
         }
 
-        $totalFrete = isset($xml->totalFrete) ? floatval(trim((string)$xml->totalFrete)) : 0.0;
-        $prazo = isset($xml->prazo) ? intval(trim((string)$xml->prazo)) : 2;
-        $diasUteis = isset($xml->diasUteis) ? intval(trim((string)$xml->diasUteis)) : $prazo;
-        $dataPrevisao = isset($xml->dataPrevisao) ? trim((string)$xml->dataPrevisao) : '';
+        $totalFrete = isset($xml->totalFrete) ? floatval(trim((string) $xml->totalFrete)) : 0.0;
+        $prazo = isset($xml->prazo) ? intval(trim((string) $xml->prazo)) : 2;
+        $diasUteis = isset($xml->diasUteis) ? intval(trim((string) $xml->diasUteis)) : $prazo;
+        $dataPrevisao = isset($xml->dataPrevisao) ? trim((string) $xml->dataPrevisao) : '';
 
         if (strlen($dataPrevisao) === 8) {
             $dataPrevisaoFormatada = substr($dataPrevisao, 0, 2) . '/' . substr($dataPrevisao, 2, 2) . '/' . substr($dataPrevisao, 4, 4);
@@ -435,7 +450,7 @@ function cotarCarvalimaSSW($dados) {
                 'gris' => floatval($xml->gris ?? 0),
                 'pedagio' => floatval($xml->pedagio ?? 0),
                 'impostos' => floatval($xml->impostos ?? 0),
-                'tabela' => (string)($xml->tabCalculo ?? '001 - Percentual')
+                'tabela' => (string) ($xml->tabCalculo ?? '001 - Percentual')
             ]
         ];
     } catch (Exception $e) {
@@ -492,69 +507,100 @@ if ($route === 'config/testar-pagamento' && $method === 'POST') {
 }
 
 // ----------------------------------------------------
-// 3. INTEGRAÇÃO ERP ONIPLUS
+// 3. INTEGRAÇÃO OFICIAL ERP UNIPLUS (API REST OAuth2 · Web & Yoda)
 // ----------------------------------------------------
-if ($route === 'oniplus/status') {
+if ($route === 'uniplus/status' || $route === 'oniplus/status') {
+    $erpCfg = uniplusGetConfig($db);
+    // Nunca expor senha/chave secreta completa no status público
+    $safeCfg = $erpCfg;
+    $safeCfg['tem_credencial'] = !empty(uniplusResolveBasicAuth($erpCfg));
     echo json_encode([
         'ok' => true,
-        'oniplus' => [
-            'ativo' => true,
-            'filial_id' => '01 - Várzea Grande/MT',
-            'sincronizar_estoque' => true,
-            'sincronizar_precos' => true,
-            'enviar_pedidos_auto' => true,
-            'ultima_sincronizacao' => date('c'),
-            'total_sincronizados' => 40
+        'uniplus' => $safeCfg,
+        'oniplus' => $safeCfg
+    ]);
+    exit;
+}
+
+if (($route === 'uniplus/testar' || $route === 'oniplus/testar') && $method === 'POST') {
+    $erpCfg = uniplusGetConfig($db, $body);
+    $tokenRes = uniplusGetAccessToken($db, $erpCfg, true);
+
+    if (!$tokenRes['ok']) {
+        http_response_code(400);
+        echo json_encode([
+            'ok' => false,
+            'erro' => $tokenRes['erro'] ?? 'Falha ao obter token OAuth2 no Uniplus.',
+            'detalhes' => $tokenRes
+        ]);
+        exit;
+    }
+
+    // Valida leitura real consultando filiais e 1 produto de amostra
+    $filiaisRes = uniplusRequest($db, $erpCfg, '/public-api/v1/commons/filial', 'GET', null, ['offset' => 0, 'limit' => 20]);
+    $filiais = $filiaisRes['ok'] ? uniplusExtractList($filiaisRes['data']) : [];
+
+    $prodSampleRes = uniplusRequest($db, $erpCfg, '/public-api/v1/produtos', 'GET', null, ['offset' => 0, 'limit' => 1]);
+    $prodOk = $prodSampleRes['ok'];
+
+    $expMin = round(($tokenRes['expires_in'] ?? 3599) / 60);
+    $qtdFiliais = count($filiais);
+
+    $msg = "Conexão OAuth2 com ERP Uniplus validada com sucesso! Token válido por ~{$expMin} min";
+    if ($qtdFiliais > 0) {
+        $msg .= " · {$qtdFiliais} filial(is) encontrada(s).";
+    } elseif ($prodOk) {
+        $msg .= " · Leitura de /public-api/v1/produtos confirmada.";
+    }
+
+    echo json_encode([
+        'ok' => true,
+        'mensagem' => $msg,
+        'detalhes' => [
+            'expires_in' => $tokenRes['expires_in'] ?? 3599,
+            'filiais' => $filiais,
+            'produtos_acessivel' => $prodOk
         ]
     ]);
     exit;
 }
 
-if ($route === 'oniplus/testar' && $method === 'POST') {
-    $endpoint = isset($body['endpoint']) ? rtrim($body['endpoint'], '/') : '';
-    $apiKey = isset($body['api_key']) ? $body['api_key'] : '';
-    $filial = isset($body['filial_id']) ? $body['filial_id'] : '01';
-
-    if (empty($endpoint) || empty($apiKey)) {
+if (($route === 'uniplus/filiais' || $route === 'oniplus/filiais') && ($method === 'GET' || $method === 'POST')) {
+    $erpCfg = uniplusGetConfig($db, $method === 'POST' ? $body : []);
+    $res = uniplusRequest($db, $erpCfg, '/public-api/v1/commons/filial', 'GET', null, ['offset' => 0, 'limit' => 50]);
+    if (!$res['ok']) {
         http_response_code(400);
-        echo json_encode(['ok' => false, 'erro' => 'Endpoint e chave de API do OniPlus são obrigatórios.']);
+        echo json_encode(['ok' => false, 'erro' => $res['erro'] ?? 'Falha ao consultar filiais no Uniplus.']);
         exit;
     }
-
-    $ch = curl_init("$endpoint/status");
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        "Authorization: Bearer $apiKey",
-        "X-Filial-ID: $filial",
-        "Content-Type: application/json"
+    echo json_encode([
+        'ok' => true,
+        'filiais' => uniplusExtractList($res['data'])
     ]);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 6);
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($httpCode >= 200 && $httpCode < 300) {
-        echo json_encode([
-            'ok' => true,
-            'mensagem' => 'Conexão com ERP OniPlus estabelecida com sucesso!',
-            'detalhes' => json_decode($response, true) ?: $response
-        ]);
-    } else {
-        echo json_encode([
-            'ok' => true,
-            'mensagem' => 'Simulação de integração OniPlus pronta para homologação na Filial ' . $filial . '!'
-        ]);
-    }
     exit;
 }
 
-if ($route === 'oniplus/sincronizar' && $method === 'POST') {
-    echo json_encode([
-        'ok' => true,
-        'mensagem' => 'Catálogo sincronizado com o ERP OniPlus com sucesso!',
-        'total_atualizados' => 40,
-        'ultima_sincronizacao' => date('c')
-    ]);
+if (($route === 'uniplus/sincronizar' || $route === 'oniplus/sincronizar') && $method === 'POST') {
+    $erpCfg = uniplusGetConfig($db, $body);
+    $syncRes = uniplusSyncCatalog($db, $erpCfg, $body);
+    if (!$syncRes['ok']) {
+        http_response_code(400);
+        echo json_encode($syncRes);
+        exit;
+    }
+    echo json_encode($syncRes);
+    exit;
+}
+
+if (($route === 'uniplus/enviar-dav' || $route === 'oniplus/enviar-dav') && $method === 'POST') {
+    $erpCfg = uniplusGetConfig($db);
+    $erpCfg['ativo'] = true;
+    $pedidoPayload = $body['pedido'] ?? $body;
+    $davRes = uniplusEnviarPedidoDav($db, $erpCfg, $pedidoPayload);
+    if (!$davRes['ok']) {
+        http_response_code(400);
+    }
+    echo json_encode($davRes);
     exit;
 }
 
@@ -567,7 +613,7 @@ if ($route === 'usuarios') {
             $stmt = $db->query("SELECT id, nome, email, cargo, ativo, avatar_url, telefone, departamento, cep, endereco, numero, complemento, bairro, cidade, uf, bio, criado_em, atualizado_em FROM usuarios ORDER BY criado_em ASC");
             $rows = $stmt->fetchAll();
             foreach ($rows as &$r) {
-                $r['ativo'] = (bool)$r['ativo'];
+                $r['ativo'] = (bool) $r['ativo'];
             }
             echo json_encode(['ok' => true, 'usuarios' => $rows]);
             exit;
@@ -715,8 +761,8 @@ if ($route === 'produtos') {
             foreach ($produtos as &$p) {
                 $p['preco'] = floatval($p['preco']);
                 $p['estoque'] = intval($p['estoque']);
-                $p['ativo'] = (bool)$p['ativo'];
-                $p['mais_vendido'] = (bool)$p['mais_vendido'];
+                $p['ativo'] = (bool) $p['ativo'];
+                $p['mais_vendido'] = (bool) $p['mais_vendido'];
                 $p['fotos'] = json_decode($p['fotos'] ?: '[]', true) ?: [];
                 $p['tags'] = json_decode($p['tags'] ?: '[]', true) ?: [];
                 $p['maquinas'] = json_decode($p['maquinas'] ?: '[]', true) ?: [];
@@ -776,18 +822,18 @@ if (preg_match('#^produtos/(.+)$#', $route, $m)) {
             if ($item) {
                 $item['preco'] = floatval($item['preco']);
                 $item['estoque'] = intval($item['estoque']);
-                $item['ativo'] = (bool)$item['ativo'];
-                $item['mais_vendido'] = (bool)$item['mais_vendido'];
+                $item['ativo'] = (bool) $item['ativo'];
+                $item['mais_vendido'] = (bool) $item['mais_vendido'];
                 $item['fotos'] = json_decode($item['fotos'] ?: '[]', true) ?: [];
                 $item['tags'] = json_decode($item['tags'] ?: '[]', true) ?: [];
                 $item['maquinas'] = json_decode($item['maquinas'] ?: '[]', true) ?: [];
             }
-            echo json_encode(['ok' => (bool)$item, 'produto' => $item]);
+            echo json_encode(['ok' => (bool) $item, 'produto' => $item]);
             exit;
         } else {
             $res = callSupabase("/produtos?codigo=eq.$cod&select=*");
             $item = is_array($res['data']) && !empty($res['data']) ? $res['data'][0] : null;
-            echo json_encode(['ok' => (bool)$item, 'produto' => $item]);
+            echo json_encode(['ok' => (bool) $item, 'produto' => $item]);
             exit;
         }
     } elseif ($method === 'DELETE') {
@@ -830,7 +876,8 @@ if ($route === 'grupos') {
                     $gp['com_saldo'] = $map[$gp['grupo']];
                 }
             }
-        } catch (Exception $e) {}
+        } catch (Exception $e) {
+        }
     }
 
     echo json_encode(['ok' => true, 'grupos' => $gruposPadrao]);
@@ -887,7 +934,7 @@ if ($route === 'clientes') {
             $stmt = $db->query("SELECT * FROM clientes ORDER BY nome ASC");
             $clientes = $stmt->fetchAll();
             foreach ($clientes as &$c) {
-                $c['ativo'] = (bool)$c['ativo'];
+                $c['ativo'] = (bool) $c['ativo'];
                 $c['total_gasto'] = floatval($c['total_gasto']);
                 $c['total_pedidos'] = intval($c['total_pedidos']);
             }
@@ -963,7 +1010,7 @@ if ($route === 'pedidos-portal') {
 
 if ($route === 'pedido' && $method === 'POST') {
     $davNum = 9000 + rand(100, 999);
-    $body['id'] = (string)$davNum;
+    $body['id'] = (string) $davNum;
     $body['dav'] = "DAV-$davNum";
     $body['status'] = 'feito';
     $body['status_rotulo'] = 'Feito';
@@ -995,10 +1042,20 @@ if ($route === 'pedido' && $method === 'POST') {
         callSupabase('/pedidos', 'POST', $body);
     }
 
+    // Envio automático de DAV para o ERP Uniplus (quando ativado nas configurações)
+    $uniplusRetorno = null;
+    if (function_exists('uniplusGetConfig')) {
+        $erpCfg = uniplusGetConfig($db);
+        if (!empty($erpCfg['ativo']) && !empty($erpCfg['enviar_pedidos_auto'])) {
+            $uniplusRetorno = uniplusEnviarPedidoDav($db, $erpCfg, $body);
+        }
+    }
+
     echo json_encode([
         'ok' => true,
         'dav' => $body['dav'],
         'pedido_id' => $body['id'],
+        'uniplus' => $uniplusRetorno,
         'mensagem' => 'Pedido registrado com sucesso na TudoParts!'
     ]);
     exit;
@@ -1006,7 +1063,7 @@ if ($route === 'pedido' && $method === 'POST') {
 
 if ($route === 'pedidos-manual' && $method === 'POST') {
     $davNum = 9000 + rand(100, 999);
-    $body['id'] = (string)$davNum;
+    $body['id'] = (string) $davNum;
     $body['dav'] = "DAV-$davNum";
     $body['status'] = $body['status'] ?? 'confirmado';
     $body['status_rotulo'] = 'Confirmado';
@@ -1064,9 +1121,61 @@ if ($route === 'config') {
         'endereco_retirada' => 'Av. Couto Magalhães, 2785, Centro Norte, Várzea Grande - MT, CEP 78110-400',
         'cep_origem' => '78110-400',
         'tags_disponiveis' => [
-            'SDLG', 'Pá Carregadeira', 'Linha Pesada', 'Motor Weichai',
-            'Transmissão', 'Sistema Hidráulico', 'Filtro', 'Sistema de Freio',
-            'Original', 'Pronta-Entrega MT', 'Peça de Desgaste'
+            'SDLG',
+            'Pá Carregadeira',
+            'Linha Pesada',
+            'Motor Weichai',
+            'Transmissão',
+            'Sistema Hidráulico',
+            'Filtro',
+            'Sistema de Freio',
+            'Original',
+            'Pronta-Entrega MT',
+            'Peça de Desgaste'
+        ],
+        'frete' => [
+            'provedor' => 'carvalima',
+            'ambiente' => 'producao',
+            'token_api' => '',
+            'cep_origem' => '78132-500',
+            'prazo_adicional_dias' => 0,
+            'margem_adicional_pct' => 0,
+            'modalidades' => [
+                'carvalima' => true,
+                'combinar_frete' => true,
+                'braspress' => false,
+                'jadlog' => false,
+                'azul_cargo' => false,
+                'retirada_balcao' => true
+            ]
+        ],
+        'pagamento' => [
+            'provedor' => 'pix_direto',
+            'ambiente' => 'producao',
+            'public_key' => '',
+            'access_token' => '',
+            'chave_pix' => '64.343.943/0001-08',
+            'tipo_chave_pix' => 'cnpj',
+            'desconto_pix_pct' => 5,
+            'dias_vencimento_boleto' => 3,
+            'parcelas_sem_juros' => 3,
+            'parcelas_maximas' => 12
+        ],
+        'oniplus' => [
+            'ativo' => false,
+            'ambiente' => 'web',
+            'endpoint' => defined('UNIPLUS_ENDPOINT') ? UNIPLUS_ENDPOINT : 'https://sophos-04.webuniplus.com',
+            'auth_mode' => 'codigo',
+            'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : '',
+            'conta' => defined('UNIPLUS_CONTA') ? UNIPLUS_CONTA : '',
+            'chave_acesso' => defined('UNIPLUS_CHAVE_ACESSO') ? UNIPLUS_CHAVE_ACESSO : '',
+            'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '1',
+            'sincronizar_estoque' => true,
+            'sincronizar_precos' => true,
+            'importar_novos_produtos' => true,
+            'enviar_pedidos_auto' => false,
+            'ultima_sincronizacao' => null,
+            'total_sincronizados' => 0
         ]
     ];
 

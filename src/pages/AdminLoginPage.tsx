@@ -152,7 +152,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess, 
 
         {/* Rodapé institucional */}
         <p className="text-center text-[11px] text-slate-500">
-          TudoParts · Sistema Integrado OniPlus ERP & Gestão MT
+          TudoParts · Sistema Integrado Uniplus ERP & Gestão MT
         </p>
       </div>
     </div>

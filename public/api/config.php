@@ -39,4 +39,15 @@ define('CARVALIMA_TIPO_TABELA', 'Percentual');
 define('CARVALIMA_CNPJ_PAGADOR', '64343943000108'); // CNPJ Oficial TudoParts
 define('CARVALIMA_CEP_ORIGEM', '78132500');         // Sede Várzea Grande - MT
 
+// ----------------------------------------------------
+// Integração Oficial ERP Uniplus (API REST OAuth2 · Web / Yoda)
+// (Também pode ser configurado diretamente no Painel Admin -> Configurações -> ERP Uniplus)
+// ----------------------------------------------------
+define('UNIPLUS_ENDPOINT', 'https://sophos-04.webuniplus.com'); // Ex: https://sophos-04.webuniplus.com ou https://localhost:8443
+define('UNIPLUS_AUTH_CODE', '');   // Código de Autorização Base64 (Uniplus Web -> Ferramentas -> Configuração da API)
+define('UNIPLUS_CONTA', '');       // Opcional: client_id (Conta) caso não informe o código Base64 pronto
+define('UNIPLUS_CHAVE_ACESSO', '');// Opcional: client_secret (Chave de acesso)
+define('UNIPLUS_FILIAL_ID', '1');  // Código numérico da Filial no Uniplus
+
+
 

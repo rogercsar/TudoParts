@@ -69,17 +69,51 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  testOniPlusApi: (data: { endpoint: string; api_key: string; filial_id: string }) =>
-    request<{ ok: boolean; mensagem: string; detalhes?: any }>('/oniplus/testar', {
+  testOniPlusApi: (data: {
+    endpoint: string;
+    ambiente?: 'web' | 'yoda';
+    auth_mode?: 'codigo' | 'credenciais';
+    api_key?: string;
+    conta?: string;
+    chave_acesso?: string;
+    filial_id?: string;
+  }) =>
+    request<{ ok: boolean; mensagem: string; detalhes?: any; erro?: string }>('/uniplus/testar', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  syncOniPlus: () =>
-    request<{ ok: boolean; mensagem: string; total_atualizados: number; ultima_sincronizacao: string }>('/oniplus/sincronizar', {
+  syncOniPlus: (data?: {
+    endpoint?: string;
+    ambiente?: 'web' | 'yoda';
+    auth_mode?: 'codigo' | 'credenciais';
+    api_key?: string;
+    conta?: string;
+    chave_acesso?: string;
+    filial_id?: string;
+    sincronizar_estoque?: boolean;
+    sincronizar_precos?: boolean;
+    importar_novos_produtos?: boolean;
+    offset?: number;
+    max_pages?: number;
+  }) =>
+    request<{
+      ok: boolean;
+      mensagem: string;
+      total_lidos?: number;
+      total_atualizados: number;
+      novos?: number;
+      atualizados?: number;
+      saldos_lidos?: number;
+      has_more?: boolean;
+      next_offset?: number;
+      ultima_sincronizacao: string;
+      erro?: string;
+    }>('/uniplus/sincronizar', {
       method: 'POST',
+      body: JSON.stringify(data || {}),
     }),
   getOniPlusStatus: () =>
-    request<{ ok: boolean; oniplus: any }>('/oniplus/status'),
+    request<{ ok: boolean; uniplus?: any; oniplus: any }>('/uniplus/status'),
 
   // Produtos
   getProducts: (params: {

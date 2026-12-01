@@ -378,8 +378,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     api.getOrders().then((d) => setOrders(d.pedidos || [])).catch(() => { });
   };
 
+  const defaultUniplusConfig = {
+    ativo: false,
+    ambiente: 'web' as 'web' | 'yoda',
+    endpoint: 'https://sophos-04.webuniplus.com',
+    auth_mode: 'codigo' as 'codigo' | 'credenciais',
+    api_key: '',
+    conta: '',
+    chave_acesso: '',
+    filial_id: '1',
+    sincronizar_estoque: true,
+    sincronizar_precos: true,
+    importar_novos_produtos: true,
+    enviar_pedidos_auto: false,
+  };
+
   const loadConfig = () => {
-    api.getConfig().then((d) => setConfig(d.config)).catch(() => { });
+    api.getConfig().then((d) => {
+      if (d?.config) {
+        setConfig({
+          ...d.config,
+          oniplus: {
+            ...defaultUniplusConfig,
+            ...(d.config.oniplus || {}),
+          },
+        });
+      }
+    }).catch(() => { });
   };
 
   const loadUsers = () => {
@@ -521,10 +546,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   };
 
   const handleTestOniPlus = async () => {
-    if (!config?.oniplus?.endpoint) {
+    const erp = { ...defaultUniplusConfig, ...(config?.oniplus || {}) };
+    if (!erp.endpoint) {
       await showAlert({
-        title: 'Endpoint Ausente',
-        message: 'Informe o endpoint da API do ERP OniPlus para testar.',
+        title: 'Servidor Ausente',
+        message: 'Informe a URL do servidor Uniplus (ex: https://sophos-04.webuniplus.com ou https://localhost:8443).',
+        type: 'warning'
+      });
+      return;
+    }
+    if (erp.ambiente !== 'yoda' && !erp.api_key && (!erp.conta || !erp.chave_acesso)) {
+      await showAlert({
+        title: 'Credenciais Ausentes',
+        message: 'Informe o Código de Autorização (Base64) ou a Conta e Chave de Acesso gerados no Uniplus Web (Ferramentas → Configuração da API).',
         type: 'warning'
       });
       return;
@@ -532,9 +566,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     setTestingOniPlus(true);
     setTestOniPlusResult(null);
     try {
-      const res = await api.testOniPlusApi(config.oniplus);
-      setTestOniPlusResult(`✓ ${res.mensagem}`);
-      onToast('Conexão com OniPlus validada com sucesso!');
+      const res = await api.testOniPlusApi(erp);
+      if (res.ok) {
+        setTestOniPlusResult(`✓ ${res.mensagem}`);
+        onToast('Conexão OAuth2 com ERP Uniplus validada com sucesso!');
+      } else {
+        setTestOniPlusResult(`✕ Erro: ${res.erro || res.mensagem || 'Falha na autenticação'}`);
+      }
     } catch (err: any) {
       setTestOniPlusResult(`✕ Erro: ${err.message}`);
     } finally {
@@ -543,13 +581,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   };
 
   const handleSyncOniPlus = async () => {
+    const erp = { ...defaultUniplusConfig, ...(config?.oniplus || {}) };
     setSyncingOniPlus(true);
     setSyncOniPlusResult(null);
     try {
-      const res = await api.syncOniPlus();
-      setSyncOniPlusResult(`✓ ${res.mensagem} (${res.total_atualizados} peças atualizadas)`);
-      onToast('Sincronização com ERP OniPlus concluída!');
-      loadProducts();
+      const res = await api.syncOniPlus(erp);
+      if (res.ok) {
+        const resumo = `${res.mensagem} (${res.total_lidos ?? res.total_atualizados} lidos · ${res.novos ?? 0} novos · ${res.atualizados ?? res.total_atualizados} atualizados)`;
+        setSyncOniPlusResult(`✓ ${resumo}`);
+        if (config) {
+          setConfig({
+            ...config,
+            oniplus: {
+              ...erp,
+              ultima_sincronizacao: res.ultima_sincronizacao,
+              total_sincronizados: res.total_atualizados,
+            }
+          });
+        }
+        onToast('Sincronização com ERP Uniplus concluída!');
+        loadProducts();
+      } else {
+        setSyncOniPlusResult(`✕ Erro: ${res.erro || res.mensagem}`);
+      }
     } catch (err: any) {
       setSyncOniPlusResult(`✕ Erro: ${err.message}`);
     } finally {
@@ -1888,7 +1942,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                         }`}
                     >
                       <Database className="w-4 h-4 text-[#d4af37]" />
-                      <span>ERP OniPlus</span>
+                      <span>ERP Uniplus</span>
                     </button>
                   </div>
 
@@ -2387,17 +2441,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                     </div>
                   )}
 
-                  {/* CONTEÚDO 5: ERP ONIPLUS */}
+                  {/* CONTEÚDO 5: ERP UNIPLUS (API REST OAuth2 · Web & Yoda) */}
                   {settingsTab === 'oniplus' && (
                     <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between flex-wrap gap-3">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-[#b38600] flex items-center justify-center">
                             <Database className="w-5 h-5 text-[#b38600]" />
                           </div>
                           <div>
-                            <h2 className="font-display font-bold text-lg text-slate-900">Integração ERP OniPlus</h2>
-                            <p className="text-xs text-slate-500">Controle de estoque em tempo real, pedidos, financeiro e tabelas de preço</p>
+                            <h2 className="font-display font-bold text-lg text-slate-900">Integração ERP Uniplus (API REST OAuth2)</h2>
+                            <p className="text-xs text-slate-500">Compatível com Uniplus Web (Nuvem) e Servidor Yoda (Desktop porta 8443)</p>
                           </div>
                         </div>
                         <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${config.oniplus?.ativo
@@ -2408,24 +2462,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                         </span>
                       </div>
 
-                      {/* Toggle Habilitar OniPlus */}
+                      {/* Toggle Habilitar Uniplus */}
                       <label className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={config.oniplus?.ativo ?? true}
+                          checked={config.oniplus?.ativo ?? false}
                           onChange={(e) =>
                             setConfig({
                               ...config,
                               oniplus: {
-                                ...(config.oniplus || {
-                                  endpoint: 'https://api.oniplus.com.br/v2',
-                                  api_key: 'oni_sec_live_772849102847',
-                                  filial_id: '01 - Várzea Grande/MT',
-                                  sincronizar_estoque: true,
-                                  sincronizar_precos: true,
-                                  enviar_pedidos_auto: true,
-                                  ultima_sincronizacao: new Date().toISOString()
-                                }),
+                                ...defaultUniplusConfig,
+                                ...(config.oniplus || {}),
                                 ativo: e.target.checked
                               }
                             })
@@ -2434,65 +2481,188 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                         />
                         <div>
                           <b className="text-sm text-slate-900 block">
-                            Ativar Sincronização em Tempo Real com ERP OniPlus
+                            Ativar Sincronização Oficial com ERP Uniplus
                           </b>
                           <span className="text-xs text-slate-600 block mt-0.5">
-                            Permite manter os saldos do estoque físico em Várzea Grande - MT e as tabelas de preços sincronizados com a loja virtual TudoParts.
+                            Autenticação automática via OAuth2 (<code>/oauth/token</code> · <code>scope=public-api</code>) com renovação inteligente do token em cache e integração de produtos, saldos de estoque e envio de DAVs.
                           </span>
                         </div>
                       </label>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {/* Ambiente: Uniplus Web vs Yoda Desktop */}
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Ambiente do Servidor Uniplus</label>
+                          <select
+                            value={config.oniplus?.ambiente || 'web'}
+                            onChange={(e) => {
+                              const amb = e.target.value as 'web' | 'yoda';
+                              const current = { ...defaultUniplusConfig, ...(config.oniplus || {}) };
+                              setConfig({
+                                ...config,
+                                oniplus: {
+                                  ...current,
+                                  ambiente: amb,
+                                  endpoint: amb === 'yoda'
+                                    ? (current.endpoint && current.endpoint.includes(':8443') ? current.endpoint : 'https://localhost:8443')
+                                    : (current.endpoint && !current.endpoint.includes('localhost:8443') ? current.endpoint : 'https://sophos-04.webuniplus.com'),
+                                  auth_mode: amb === 'yoda' ? 'codigo' : (current.auth_mode || 'codigo'),
+                                  api_key: amb === 'yoda' && !current.api_key
+                                    ? 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50'
+                                    : current.api_key
+                                }
+                              });
+                            }}
+                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
+                          >
+                            <option value="web">Uniplus Web (Nuvem / Cloud)</option>
+                            <option value="yoda">Uniplus Desktop (Servidor Yoda · Porta 8443)</option>
+                          </select>
+                        </div>
+
+                        {/* Endereço do Servidor */}
                         <div className="sm:col-span-2 lg:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Endpoint / URL da API OniPlus</label>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Endereço do Servidor Uniplus (URL ou IP)</label>
                           <input
                             type="text"
                             value={config.oniplus?.endpoint || ''}
                             onChange={(e) =>
                               setConfig({
                                 ...config,
-                                oniplus: { ...(config.oniplus as any), endpoint: e.target.value }
+                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), endpoint: e.target.value }
                               })
                             }
-                            placeholder="https://api.oniplus.com.br/v2"
-                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
+                            placeholder={config.oniplus?.ambiente === 'yoda' ? 'https://localhost:8443' : 'https://sophos-04.webuniplus.com'}
+                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
                           />
                         </div>
 
-                        <div className="sm:col-span-1 lg:col-span-1">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Filial / Centro de Distribuição ID</label>
+                        {/* Modo de Autenticação OAuth2 */}
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Método de Credencial OAuth2</label>
+                          <select
+                            value={config.oniplus?.auth_mode || 'codigo'}
+                            onChange={(e) =>
+                              setConfig({
+                                ...config,
+                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), auth_mode: e.target.value as 'codigo' | 'credenciais' }
+                              })
+                            }
+                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
+                          >
+                            <option value="codigo">Código de Autorização (Base64)</option>
+                            <option value="credenciais">Conta (client_id) + Chave de Acesso</option>
+                          </select>
+                        </div>
+
+                        {/* Código da Filial */}
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Código da Filial no Uniplus</label>
                           <input
                             type="text"
-                            value={config.oniplus?.filial_id || '01 - Várzea Grande/MT'}
+                            value={config.oniplus?.filial_id || '1'}
                             onChange={(e) =>
                               setConfig({
                                 ...config,
-                                oniplus: { ...(config.oniplus as any), filial_id: e.target.value }
+                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), filial_id: e.target.value }
                               })
                             }
-                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
+                            placeholder="1"
+                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
                           />
                         </div>
 
-                        <div className="sm:col-span-2 lg:col-span-3">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Token de Acesso / API Key OniPlus</label>
-                          <input
-                            type="password"
-                            value={config.oniplus?.api_key || ''}
-                            onChange={(e) =>
-                              setConfig({
-                                ...config,
-                                oniplus: { ...(config.oniplus as any), api_key: e.target.value }
-                              })
-                            }
-                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
-                          />
+                        <div className="flex items-end">
+                          <div className="w-full h-10 px-3 rounded-xl bg-slate-100 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between font-mono">
+                            <span>Scope: public-api</span>
+                            <span className="text-emerald-700 font-bold">OAuth2</span>
+                          </div>
+                        </div>
+
+                        {(config.oniplus?.auth_mode || 'codigo') === 'codigo' ? (
+                          <div className="sm:col-span-2 lg:col-span-3">
+                            <label className="block text-xs font-bold text-slate-700 mb-1">
+                              Código de Autorização (Uniplus Web → Ferramentas → Configuração da API)
+                            </label>
+                            <input
+                              type="password"
+                              value={config.oniplus?.api_key || ''}
+                              onChange={(e) =>
+                                setConfig({
+                                  ...config,
+                                  oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), api_key: e.target.value }
+                                })
+                              }
+                              placeholder={config.oniplus?.ambiente === 'yoda' ? 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50' : 'Cole aqui o código de autorização Base64'}
+                              className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
+                            />
+                            {config.oniplus?.ambiente === 'yoda' && (
+                              <span className="text-[11px] text-slate-500 block mt-1">
+                                No Servidor Yoda (Desktop), o código fixo padrão é <code>dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50</code> com certificado auto-assinado aceito automaticamente.
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="sm:col-span-1 lg:col-span-1">
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Conta (client_id)</label>
+                              <input
+                                type="text"
+                                value={config.oniplus?.conta || ''}
+                                onChange={(e) =>
+                                  setConfig({
+                                    ...config,
+                                    oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), conta: e.target.value }
+                                  })
+                                }
+                                placeholder="Código da Conta Uniplus"
+                                className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
+                              />
+                            </div>
+                            <div className="sm:col-span-1 lg:col-span-2">
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Chave de Acesso (client_secret)</label>
+                              <input
+                                type="password"
+                                value={config.oniplus?.chave_acesso || ''}
+                                onChange={(e) =>
+                                  setConfig({
+                                    ...config,
+                                    oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), chave_acesso: e.target.value }
+                                  })
+                                }
+                                placeholder="Chave gerada em Ferramentas → Configuração da API"
+                                className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
+                              />
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Resumo Técnico dos Endpoints Uniplus */}
+                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-800">Endpoints Oficiais Integrados:</span>
+                          <span className="text-[10px] font-mono text-slate-500">Paginação offset/limit (máx. 100)</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-mono text-slate-600">
+                          <div className="p-2 rounded-lg bg-white border border-slate-200">
+                            <span className="text-emerald-700 font-bold">POST</span> /oauth/token
+                          </div>
+                          <div className="p-2 rounded-lg bg-white border border-slate-200">
+                            <span className="text-sky-700 font-bold">GET</span> /public-api/v1/produtos
+                          </div>
+                          <div className="p-2 rounded-lg bg-white border border-slate-200">
+                            <span className="text-sky-700 font-bold">GET</span> /public-api/v2/saldo-estoque
+                          </div>
+                          <div className="p-2 rounded-lg bg-white border border-slate-200">
+                            <span className="text-amber-700 font-bold">POST</span> /public-api/v1/davs
+                          </div>
                         </div>
                       </div>
 
                       {/* Opções de Sincronização */}
                       <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                        <span className="text-xs font-bold text-slate-800 block mb-2">Módulos Sincronizados com o ERP:</span>
+                        <span className="text-xs font-bold text-slate-800 block mb-2">Módulos Sincronizados com o ERP Uniplus:</span>
                         <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
                           <input
                             type="checkbox"
@@ -2500,12 +2670,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                             onChange={(e) =>
                               setConfig({
                                 ...config,
-                                oniplus: { ...(config.oniplus as any), sincronizar_estoque: e.target.checked }
+                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), sincronizar_estoque: e.target.checked }
                               })
                             }
                             className="accent-[#d4af37] rounded"
                           />
-                          <span>Atualizar saldo de estoque físico em tempo real (evita venda sem estoque)</span>
+                          <span>Atualizar saldo de estoque físico via <code>/public-api/v2/saldo-estoque</code></span>
                         </label>
                         <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
                           <input
@@ -2514,32 +2684,47 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                             onChange={(e) =>
                               setConfig({
                                 ...config,
-                                oniplus: { ...(config.oniplus as any), sincronizar_precos: e.target.checked }
+                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), sincronizar_precos: e.target.checked }
                               })
                             }
                             className="accent-[#d4af37] rounded"
                           />
-                          <span>Atualizar tabela de preços de venda (balcão e e-commerce)</span>
+                          <span>Atualizar preços de venda a partir do cadastro de produtos (<code>/public-api/v1/produtos</code>)</span>
                         </label>
                         <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={config.oniplus?.enviar_pedidos_auto ?? true}
+                            checked={config.oniplus?.importar_novos_produtos ?? true}
                             onChange={(e) =>
                               setConfig({
                                 ...config,
-                                oniplus: { ...(config.oniplus as any), enviar_pedidos_auto: e.target.checked }
+                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), importar_novos_produtos: e.target.checked }
                               })
                             }
                             className="accent-[#d4af37] rounded"
                           />
-                          <span>Transmitir pedidos finalizados na loja diretamente para faturamento e emissão de NF-e</span>
+                          <span>Cadastrar automaticamente produtos novos vindos do Uniplus que ainda não existem na loja</span>
+                        </label>
+                        <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.oniplus?.enviar_pedidos_auto ?? false}
+                            onChange={(e) =>
+                              setConfig({
+                                ...config,
+                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), enviar_pedidos_auto: e.target.checked }
+                              })
+                            }
+                            className="accent-[#d4af37] rounded"
+                          />
+                          <span>Transmitir pedidos finalizados na loja como DAV via <code>POST /public-api/v1/davs</code></span>
                         </label>
                       </div>
 
                       {config.oniplus?.ultima_sincronizacao && (
                         <div className="text-[11px] text-slate-500 font-mono">
-                          Última sincronização com OniPlus: {new Date(config.oniplus.ultima_sincronizacao).toLocaleString('pt-BR')}
+                          Última sincronização com Uniplus: {new Date(config.oniplus.ultima_sincronizacao).toLocaleString('pt-BR')}
+                          {typeof config.oniplus.total_sincronizados === 'number' ? ` · ${config.oniplus.total_sincronizados} item(ns)` : ''}
                         </div>
                       )}
 
@@ -2552,7 +2737,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                             className="px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 hover:border-[#d4af37] hover:text-slate-900 inline-flex items-center gap-2 cursor-pointer transition-all"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${testingOniPlus ? 'animate-spin' : ''}`} />
-                            <span>Testar Conexão OniPlus</span>
+                            <span>Testar Conexão Uniplus</span>
                           </button>
 
                           <button
@@ -2562,7 +2747,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                             className="px-4 py-2 rounded-xl gold-gradient text-black font-extrabold text-xs inline-flex items-center gap-2 hover:brightness-110 cursor-pointer shadow-md shadow-[#d4af37]/20 transition-all"
                           >
                             <ArrowUpDown className={`w-3.5 h-3.5 ${syncingOniPlus ? 'animate-spin' : ''}`} />
-                            <span>Sincronizar Agora</span>
+                            <span>Sincronizar Produtos & Estoque</span>
                           </button>
                         </div>
 
@@ -2572,17 +2757,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                           className="px-5 py-2.5 rounded-xl gold-gradient text-black font-extrabold text-xs inline-flex items-center gap-1.5 hover:brightness-110 shadow-lg shadow-[#d4af37]/20"
                         >
                           <Check className="w-4 h-4" />
-                          <span>Salvar Configuração OniPlus</span>
+                          <span>Salvar Configuração Uniplus</span>
                         </button>
                       </div>
 
                       {testOniPlusResult && (
-                        <div className="text-xs font-semibold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
+                        <div className={`text-xs font-semibold p-3 rounded-xl border ${testOniPlusResult.startsWith('✓')
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                          }`}>
                           {testOniPlusResult}
                         </div>
                       )}
                       {syncOniPlusResult && (
-                        <div className="text-xs font-semibold p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700">
+                        <div className={`text-xs font-semibold p-3 rounded-xl border ${syncOniPlusResult.startsWith('✓')
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                          }`}>
                           {syncOniPlusResult}
                         </div>
                       )}

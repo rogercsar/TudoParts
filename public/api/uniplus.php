@@ -1,0 +1,721 @@
+<?php
+/**
+ * TudoParts & Cia · Cliente Oficial da API REST Uniplus (Web / Cloud & Yoda Desktop)
+ *
+ * Implementa autenticação OAuth2 (client_credentials, scope=public-api),
+ * cache automático de access_token com renovação em caso de expiração ou HTTP 401,
+ * consultas paginadas (offset/limit), sincronização de produtos/saldos e envio de DAVs.
+ */
+
+define('UNIPLUS_YODA_DEFAULT_AUTH', 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50');
+
+/**
+ * Carrega configuração do Uniplus salva na tabela `config` do MySQL, mesclando overrides recebidos.
+ */
+function uniplusGetConfig($db, $override = []) {
+    $defaults = [
+        'ativo' => false,
+        'ambiente' => 'web', // 'web' ou 'yoda'
+        'endpoint' => defined('UNIPLUS_ENDPOINT') ? UNIPLUS_ENDPOINT : 'https://sophos-04.webuniplus.com',
+        'auth_mode' => 'codigo', // 'codigo' (Base64 pronto) ou 'credenciais' (conta + chave_acesso)
+        'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : '',
+        'conta' => defined('UNIPLUS_CONTA') ? UNIPLUS_CONTA : '',
+        'chave_acesso' => defined('UNIPLUS_CHAVE_ACESSO') ? UNIPLUS_CHAVE_ACESSO : '',
+        'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '1',
+        'sincronizar_estoque' => true,
+        'sincronizar_precos' => true,
+        'importar_novos_produtos' => true,
+        'enviar_pedidos_auto' => false,
+        'ultima_sincronizacao' => null,
+        'total_sincronizados' => 0,
+    ];
+
+    if ($db) {
+        try {
+            $stmt = $db->query("SELECT dados FROM config WHERE id = 'config_principal' LIMIT 1");
+            $row = $stmt->fetch();
+            if ($row && !empty($row['dados'])) {
+                $saved = json_decode($row['dados'], true);
+                if (is_array($saved)) {
+                    $erpCfg = $saved['uniplus'] ?? ($saved['oniplus'] ?? null);
+                    if (is_array($erpCfg)) {
+                        $defaults = array_merge($defaults, $erpCfg);
+                    }
+                }
+            }
+        } catch (Exception $e) {
+            error_log('Uniplus config load error: ' . $e->getMessage());
+        }
+    }
+
+    if (is_array($override) && !empty($override)) {
+        foreach ($override as $k => $v) {
+            if ($v !== null && $v !== '') {
+                $defaults[$k] = $v;
+            } elseif (is_bool($v)) {
+                $defaults[$k] = $v;
+            }
+        }
+    }
+
+    $defaults['endpoint'] = rtrim(trim((string)($defaults['endpoint'] ?? '')), '/');
+    return $defaults;
+}
+
+/**
+ * Monta o Código de Autorização Base64 para o header `Authorization: Basic ...`
+ */
+function uniplusResolveBasicAuth($cfg) {
+    $ambiente = strtolower(trim((string)($cfg['ambiente'] ?? 'web')));
+    $authMode = strtolower(trim((string)($cfg['auth_mode'] ?? 'codigo')));
+    $apiKey = trim((string)($cfg['api_key'] ?? ''));
+    $conta = trim((string)($cfg['conta'] ?? ''));
+    $chave = trim((string)($cfg['chave_acesso'] ?? ''));
+
+    // Se modo Yoda (Desktop) e nenhuma chave informada, utiliza o código fixo oficial do Yoda
+    if ($ambiente === 'yoda' && empty($apiKey) && empty($conta)) {
+        return UNIPLUS_YODA_DEFAULT_AUTH;
+    }
+
+    // Se o usuário escolheu Conta + Chave de Acesso (client_id + client_secret)
+    if ($authMode === 'credenciais' || (!empty($conta) && !empty($chave) && empty($apiKey))) {
+        if (!empty($conta) && !empty($chave)) {
+            return base64_encode($conta . ':' . $chave);
+        }
+    }
+
+    // Se o usuário colou "conta:chave" em texto puro no campo api_key
+    if (!empty($apiKey) && strpos($apiKey, ':') !== false) {
+        return base64_encode($apiKey);
+    }
+
+    // Remove prefixo "Basic " caso o usuário tenha colado o header inteiro
+    if (stripos($apiKey, 'Basic ') === 0) {
+        $apiKey = trim(substr($apiKey, 6));
+    }
+
+    return $apiKey;
+}
+
+/**
+ * Carrega token OAuth2 em cache (MySQL ou /tmp) para evitar gerar token a cada requisição.
+ */
+function uniplusLoadTokenCache($db, $cacheKey) {
+    if ($db) {
+        try {
+            $stmt = $db->prepare("SELECT dados FROM config WHERE id = ? LIMIT 1");
+            $stmt->execute([$cacheKey]);
+            $row = $stmt->fetch();
+            if ($row && !empty($row['dados'])) {
+                $data = json_decode($row['dados'], true);
+                if (is_array($data)) return $data;
+            }
+        } catch (Exception $e) {
+            // fallback para arquivo temporário
+        }
+    }
+
+    $tmpFile = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . $cacheKey . '.json';
+    if (file_exists($tmpFile)) {
+        $data = json_decode(@file_get_contents($tmpFile), true);
+        if (is_array($data)) return $data;
+    }
+    return null;
+}
+
+/**
+ * Salva token OAuth2 em cache.
+ */
+function uniplusSaveTokenCache($db, $cacheKey, $tokenData) {
+    $payload = json_encode($tokenData);
+    if ($db) {
+        try {
+            $stmt = $db->prepare("INSERT INTO config (id, dados) VALUES (?, ?) ON DUPLICATE KEY UPDATE dados = VALUES(dados)");
+            $stmt->execute([$cacheKey, $payload]);
+            return;
+        } catch (Exception $e) {
+            // fallback para arquivo temporário
+        }
+    }
+
+    $tmpFile = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . $cacheKey . '.json';
+    @file_put_contents($tmpFile, $payload);
+}
+
+/**
+ * Obtém um access_token OAuth2 válido do Uniplus (`POST /oauth/token`).
+ */
+function uniplusGetAccessToken($db, $cfg, $forceRefresh = false) {
+    $endpoint = rtrim(trim((string)($cfg['endpoint'] ?? '')), '/');
+    if (empty($endpoint)) {
+        return ['ok' => false, 'erro' => 'URL do servidor Uniplus não informada (ex: https://sophos-04.webuniplus.com ou https://localhost:8443).'];
+    }
+
+    $basicAuth = uniplusResolveBasicAuth($cfg);
+    if (empty($basicAuth)) {
+        return ['ok' => false, 'erro' => 'Informe o Código de Autorização (Base64) ou Conta + Chave de Acesso do Uniplus.'];
+    }
+
+    $cacheKey = 'uniplus_tok_' . substr(md5($endpoint . '|' . $basicAuth), 0, 16);
+
+    if (!$forceRefresh) {
+        $cached = uniplusLoadTokenCache($db, $cacheKey);
+        if ($cached && !empty($cached['access_token']) && !empty($cached['expires_at'])) {
+            // Margem de segurança de 120 segundos antes do vencimento
+            if (time() < (intval($cached['expires_at']) - 120)) {
+                return [
+                    'ok' => true,
+                    'access_token' => $cached['access_token'],
+                    'expires_in' => max(0, intval($cached['expires_at']) - time()),
+                    'expires_at' => intval($cached['expires_at']),
+                    'from_cache' => true
+                ];
+            }
+        }
+    }
+
+    $url = $endpoint . '/oauth/token';
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, 'grant_type=client_credentials&scope=public-api');
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Authorization: Basic ' . $basicAuth,
+        'Content-Type: application/x-www-form-urlencoded',
+        'Accept: application/json'
+    ]);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+    // Aceita certificados auto-assinados (Yoda Desktop na porta 8443)
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+
+    $raw = curl_exec($ch);
+    $curlErr = curl_error($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($raw === false || !empty($curlErr)) {
+        return [
+            'ok' => false,
+            'http_code' => $httpCode,
+            'erro' => 'Falha de conexão com o servidor Uniplus (' . $url . '): ' . $curlErr
+        ];
+    }
+
+    $json = json_decode($raw, true);
+
+    if ($httpCode >= 200 && $httpCode < 300 && is_array($json) && !empty($json['access_token'])) {
+        $expiresIn = isset($json['expires_in']) ? intval($json['expires_in']) : 3599;
+        $expiresAt = time() + $expiresIn;
+
+        uniplusSaveTokenCache($db, $cacheKey, [
+            'access_token' => $json['access_token'],
+            'token_type' => $json['token_type'] ?? 'bearer',
+            'scope' => $json['scope'] ?? 'public-api',
+            'expires_in' => $expiresIn,
+            'expires_at' => $expiresAt,
+            'created_at' => time()
+        ]);
+
+        return [
+            'ok' => true,
+            'access_token' => $json['access_token'],
+            'expires_in' => $expiresIn,
+            'expires_at' => $expiresAt,
+            'from_cache' => false
+        ];
+    }
+
+    $msgErro = 'Credenciais inválidas ou acesso negado pelo Uniplus (HTTP ' . $httpCode . ').';
+    if (is_array($json)) {
+        if (!empty($json['error_description'])) $msgErro = $json['error_description'];
+        elseif (!empty($json['message'])) $msgErro = $json['message'];
+        elseif (!empty($json['error'])) $msgErro = $json['error'];
+    }
+
+    return [
+        'ok' => false,
+        'http_code' => $httpCode,
+        'erro' => $msgErro,
+        'raw' => is_array($json) ? $json : substr((string)$raw, 0, 300)
+    ];
+}
+
+/**
+ * Executa uma chamada REST autenticada ao Uniplus com renovação automática em caso de HTTP 401.
+ */
+function uniplusRequest($db, $cfg, $path, $method = 'GET', $bodyData = null, $queryParams = [], $retryOn401 = true) {
+    $tokenRes = uniplusGetAccessToken($db, $cfg, false);
+    if (!$tokenRes['ok']) {
+        return $tokenRes;
+    }
+
+    $endpoint = rtrim(trim((string)($cfg['endpoint'] ?? '')), '/');
+    $cleanPath = '/' . ltrim($path, '/');
+    $url = $endpoint . $cleanPath;
+
+    if (!empty($queryParams)) {
+        $qs = http_build_query($queryParams);
+        $url .= (strpos($url, '?') === false ? '?' : '&') . $qs;
+    }
+
+    $ch = curl_init($url);
+    $headers = [
+        'Authorization: Bearer ' . $tokenRes['access_token'],
+        'Content-Type: application/json',
+        'Accept: application/json'
+    ];
+
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+
+    if ($bodyData !== null && in_array(strtoupper($method), ['POST', 'PUT', 'PATCH'])) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($bodyData));
+    }
+
+    $raw = curl_exec($ch);
+    $curlErr = curl_error($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($raw === false || !empty($curlErr)) {
+        return [
+            'ok' => false,
+            'http_code' => $httpCode,
+            'erro' => 'Erro de rede ao consultar Uniplus (' . $cleanPath . '): ' . $curlErr
+        ];
+    }
+
+    // Estratégia recomendada na documentação: ao receber 401, gera um novo token e repete 1 vez
+    if ($httpCode === 401 && $retryOn401) {
+        $newToken = uniplusGetAccessToken($db, $cfg, true);
+        if ($newToken['ok']) {
+            return uniplusRequest($db, $cfg, $path, $method, $bodyData, $queryParams, false);
+        }
+        return $newToken;
+    }
+
+    $decoded = json_decode($raw, true);
+
+    if ($httpCode >= 200 && $httpCode < 300) {
+        return [
+            'ok' => true,
+            'http_code' => $httpCode,
+            'data' => $decoded !== null ? $decoded : $raw
+        ];
+    }
+
+    $erroMsg = 'Erro HTTP ' . $httpCode . ' na API Uniplus (' . $cleanPath . ')';
+    if (is_array($decoded)) {
+        if (!empty($decoded['mensagem'])) $erroMsg = $decoded['mensagem'];
+        elseif (!empty($decoded['message'])) $erroMsg = $decoded['message'];
+        elseif (!empty($decoded['erros']) && is_array($decoded['erros'])) $erroMsg = implode('; ', array_map('strval', $decoded['erros']));
+        elseif (!empty($decoded['error_description'])) $erroMsg = $decoded['error_description'];
+        elseif (!empty($decoded['error'])) $erroMsg = is_string($decoded['error']) ? $decoded['error'] : json_encode($decoded['error']);
+    }
+
+    return [
+        'ok' => false,
+        'http_code' => $httpCode,
+        'erro' => $erroMsg,
+        'data' => $decoded
+    ];
+}
+
+/**
+ * Extrai a lista de itens de uma resposta paginada do Uniplus (suporta array direto ou objeto `{value/content/items}`).
+ */
+function uniplusExtractList($data) {
+    if (!is_array($data)) return [];
+    if (array_keys($data) === range(0, count($data) - 1)) {
+        return $data;
+    }
+    foreach (['value', 'content', 'items', 'data', 'registros', 'produtos'] as $key) {
+        if (isset($data[$key]) && is_array($data[$key])) {
+            return $data[$key];
+        }
+    }
+    return [];
+}
+
+/**
+ * Busca todas as páginas de um endpoint GET paginado do Uniplus (offset = página 0..N, limit máx 100).
+ */
+function uniplusFetchAllPaginated($db, $cfg, $path, $extraParams = [], $limit = 100, $maxPages = 20, $startOffset = 0) {
+    $limit = max(1, min(100, intval($limit)));
+    $all = [];
+    $pagesFetched = 0;
+    $hasMore = false;
+
+    for ($page = $startOffset; $page < ($startOffset + $maxPages); $page++) {
+        $params = array_merge($extraParams, [
+            'offset' => $page,
+            'limit' => $limit
+        ]);
+
+        $res = uniplusRequest($db, $cfg, $path, 'GET', null, $params);
+        if (!$res['ok']) {
+            return [
+                'ok' => false,
+                'erro' => $res['erro'] ?? 'Falha ao paginar ' . $path,
+                'http_code' => $res['http_code'] ?? 0,
+                'items' => $all,
+                'pages_fetched' => $pagesFetched
+            ];
+        }
+
+        $items = uniplusExtractList($res['data']);
+        $pagesFetched++;
+        if (empty($items)) {
+            $hasMore = false;
+            break;
+        }
+
+        foreach ($items as $item) {
+            $all[] = $item;
+        }
+
+        if (count($items) < $limit) {
+            $hasMore = false;
+            break;
+        }
+
+        $hasMore = true;
+    }
+
+    return [
+        'ok' => true,
+        'items' => $all,
+        'pages_fetched' => $pagesFetched,
+        'next_offset' => $startOffset + $pagesFetched,
+        'has_more' => $hasMore
+    ];
+}
+
+/**
+ * Sincroniza produtos, preços e saldos de estoque do Uniplus para o banco MySQL da loja.
+ */
+function uniplusSyncCatalog($db, $cfg, $options = []) {
+    if (!$db) {
+        return ['ok' => false, 'erro' => 'Banco de dados MySQL não conectado. Configure public/api/config.php para sincronizar o catálogo.'];
+    }
+
+    $syncPrecos = isset($cfg['sincronizar_precos']) ? (bool)$cfg['sincronizar_precos'] : true;
+    $syncEstoque = isset($cfg['sincronizar_estoque']) ? (bool)$cfg['sincronizar_estoque'] : true;
+    $importarNovos = isset($cfg['importar_novos_produtos']) ? (bool)$cfg['importar_novos_produtos'] : true;
+    $maxPages = isset($options['max_pages']) ? max(1, min(50, intval($options['max_pages']))) : 15;
+    $startOffset = isset($options['offset']) ? max(0, intval($options['offset'])) : 0;
+
+    // 1. Carregar mapa de grupos/hierarquias (opcional, não bloqueia se falhar)
+    $gruposMap = [];
+    $hierRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v1/commons/hierarquia', [], 100, 5, 0);
+    if ($hierRes['ok']) {
+        foreach ($hierRes['items'] as $h) {
+            $hId = $h['id'] ?? $h['codigo'] ?? null;
+            $hNome = $h['descricao'] ?? $h['nome'] ?? null;
+            if ($hId !== null && !empty($hNome)) {
+                $gruposMap[(string)$hId] = trim((string)$hNome);
+            }
+        }
+    }
+
+    // 2. Carregar mapa de saldos de estoque (/public-api/v2/saldo-estoque)
+    $saldosMap = [];
+    $saldosLidos = 0;
+    if ($syncEstoque) {
+        $filialFiltro = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? ''));
+        $estoqueParams = [];
+        if (!empty($filialFiltro)) {
+            $estoqueParams['filial.eq'] = $filialFiltro;
+        }
+
+        $saldoRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v2/saldo-estoque', $estoqueParams, 100, $maxPages, 0);
+        // Se o filtro por filial retornar 422 (campo com nome diferente na versão), tenta sem filtro
+        if (!$saldoRes['ok'] && ($saldoRes['http_code'] ?? 0) === 422 && !empty($estoqueParams)) {
+            $saldoRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v2/saldo-estoque', [], 100, $maxPages, 0);
+        }
+
+        if ($saldoRes['ok']) {
+            foreach ($saldoRes['items'] as $s) {
+                $codProd = trim((string)($s['codigoProduto'] ?? $s['codigo'] ?? $s['produto'] ?? ''));
+                if ($codProd === '') continue;
+                $qtd = floatval($s['saldoDisponivel'] ?? $s['saldo'] ?? $s['estoque'] ?? $s['quantidade'] ?? 0);
+                // Soma caso haja mais de um local de estoque para o mesmo produto na filial
+                if (!isset($saldosMap[$codProd])) {
+                    $saldosMap[$codProd] = 0;
+                }
+                $saldosMap[$codProd] += $qtd;
+                $saldosLidos++;
+            }
+        }
+    }
+
+    // 3. Buscar produtos do Uniplus (/public-api/v1/produtos)
+    $prodRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v1/produtos', [], 100, $maxPages, $startOffset);
+    if (!$prodRes['ok']) {
+        return [
+            'ok' => false,
+            'erro' => 'Erro ao consultar produtos no Uniplus: ' . ($prodRes['erro'] ?? 'Falha desconhecida')
+        ];
+    }
+
+    $produtosUniplus = $prodRes['items'];
+    $novos = 0;
+    $atualizados = 0;
+    $ignorados = 0;
+
+    // Carregar códigos já existentes na loja para saber o que atualizar/inserir
+    $existentes = [];
+    $stmtEx = $db->query("SELECT codigo, preco, estoque FROM produtos");
+    foreach ($stmtEx->fetchAll() as $row) {
+        $existentes[trim((string)$row['codigo'])] = $row;
+    }
+
+    $stmtInsert = $db->prepare("
+        INSERT INTO produtos
+            (id, codigo, part_number, nome, grupo, preco, estoque, fotos, imagem_url, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, ativo)
+        VALUES
+            (?, ?, ?, ?, ?, ?, ?, '[]', '', ?, ?, ?, ?, ?, ?, ?)
+    ");
+
+    foreach ($produtosUniplus as $p) {
+        $codigo = trim((string)($p['codigo'] ?? ''));
+        $nome = trim((string)($p['nome'] ?? ''));
+        if ($codigo === '' || $nome === '') {
+            $ignorados++;
+            continue;
+        }
+
+        $preco = isset($p['preco']) ? floatval($p['preco']) : 0.0;
+        $ean = trim((string)($p['ean'] ?? $p['codigoBarras'] ?? ''));
+        $partNumber = trim((string)($p['referencia'] ?? $p['codigoFabricante'] ?? $p['partNumber'] ?? $codigo));
+        $pesoKg = floatval($p['pesoBruto'] ?? $p['pesoLiquido'] ?? $p['peso'] ?? 0);
+        $alturaCm = floatval($p['alturaShop'] ?? $p['altura'] ?? 0);
+        $larguraCm = floatval($p['larguraShop'] ?? $p['largura'] ?? 0);
+        $comprimentoCm = floatval($p['comprimentoShop'] ?? $p['comprimento'] ?? 0);
+        $fabricante = trim((string)($p['marca'] ?? $p['nomeMarca'] ?? $p['fabricante'] ?? ''));
+
+        $grupoCodigo = (string)($p['codigoGrupo'] ?? $p['idGrupo'] ?? $p['grupo'] ?? '');
+        $grupoNome = $gruposMap[$grupoCodigo] ?? trim((string)($p['nomeGrupo'] ?? $p['grupoDescricao'] ?? 'GERAL'));
+        if ($grupoNome === '') $grupoNome = 'GERAL';
+
+        // Verifica status ativo/inativo
+        $ativo = 1;
+        if (isset($p['inativo']) && ($p['inativo'] === true || $p['inativo'] === 1 || $p['inativo'] === 'S' || $p['inativo'] === '1')) {
+            $ativo = 0;
+        } elseif (isset($p['status']) && in_array(strtoupper((string)$p['status']), ['I', 'INATIVO', '0'])) {
+            $ativo = 0;
+        }
+
+        // Estoque: prioriza o mapa de /v2/saldo-estoque, com fallback para campo do próprio produto
+        $estoque = null;
+        if (isset($saldosMap[$codigo])) {
+            $estoque = max(0, intval(round($saldosMap[$codigo])));
+        } elseif (isset($p['estoque']) || isset($p['saldo'])) {
+            $estoque = max(0, intval(round(floatval($p['estoque'] ?? $p['saldo']))));
+        }
+
+        if (isset($existentes[$codigo])) {
+            $sets = ['nome = ?', 'ean = ?', 'ativo = ?'];
+            $vals = [$nome, $ean, $ativo];
+
+            if ($partNumber !== '') {
+                $sets[] = 'part_number = COALESCE(NULLIF(part_number, ""), ?)';
+                $vals[] = $partNumber;
+            }
+            if ($pesoKg > 0) {
+                $sets[] = 'peso_kg = ?';
+                $vals[] = $pesoKg;
+            }
+            if ($alturaCm > 0) {
+                $sets[] = 'altura_cm = ?';
+                $vals[] = $alturaCm;
+            }
+            if ($larguraCm > 0) {
+                $sets[] = 'largura_cm = ?';
+                $vals[] = $larguraCm;
+            }
+            if ($comprimentoCm > 0) {
+                $sets[] = 'comprimento_cm = ?';
+                $vals[] = $comprimentoCm;
+            }
+            if ($syncPrecos && $preco > 0) {
+                $sets[] = 'preco = ?';
+                $vals[] = $preco;
+            }
+            if ($syncEstoque && $estoque !== null) {
+                $sets[] = 'estoque = ?';
+                $vals[] = $estoque;
+            }
+
+            $vals[] = $codigo;
+            $sqlUpd = 'UPDATE produtos SET ' . implode(', ', $sets) . ' WHERE codigo = ?';
+            $stmtUpd = $db->prepare($sqlUpd);
+            $stmtUpd->execute($vals);
+            $atualizados++;
+        } elseif ($importarNovos) {
+            $stmtInsert->execute([
+                $codigo,
+                $codigo,
+                $partNumber,
+                $nome,
+                $grupoNome,
+                $preco,
+                $estoque !== null ? $estoque : 0,
+                $ean,
+                $alturaCm,
+                $larguraCm,
+                $comprimentoCm,
+                $pesoKg,
+                $fabricante,
+                $ativo
+            ]);
+            $existentes[$codigo] = ['codigo' => $codigo, 'preco' => $preco, 'estoque' => $estoque ?? 0];
+            $novos++;
+        } else {
+            $ignorados++;
+        }
+    }
+
+    // 4. Atualizar metadados da última sincronização no registro de configuração
+    $ultimaSync = date('c');
+    $totalSincronizados = $novos + $atualizados;
+    try {
+        $stmtCfg = $db->query("SELECT dados FROM config WHERE id = 'config_principal' LIMIT 1");
+        $rowCfg = $stmtCfg->fetch();
+        if ($rowCfg && !empty($rowCfg['dados'])) {
+            $savedCfg = json_decode($rowCfg['dados'], true);
+            if (is_array($savedCfg)) {
+                if (!isset($savedCfg['oniplus']) || !is_array($savedCfg['oniplus'])) {
+                    $savedCfg['oniplus'] = $cfg;
+                }
+                $savedCfg['oniplus']['ultima_sincronizacao'] = $ultimaSync;
+                $savedCfg['oniplus']['total_sincronizados'] = $totalSincronizados;
+                $stmtSave = $db->prepare("UPDATE config SET dados = ? WHERE id = 'config_principal'");
+                $stmtSave->execute([json_encode($savedCfg)]);
+            }
+        }
+    } catch (Exception $e) {
+        error_log('Uniplus update sync metadata error: ' . $e->getMessage());
+    }
+
+    return [
+        'ok' => true,
+        'mensagem' => "Sincronização com ERP Uniplus concluída! {$novos} novos e {$atualizados} atualizados.",
+        'total_lidos' => count($produtosUniplus),
+        'total_atualizados' => $totalSincronizados,
+        'novos' => $novos,
+        'atualizados' => $atualizados,
+        'ignorados' => $ignorados,
+        'saldos_lidos' => $saldosLidos,
+        'has_more' => $prodRes['has_more'],
+        'next_offset' => $prodRes['next_offset'],
+        'ultima_sincronizacao' => $ultimaSync
+    ];
+}
+
+/**
+ * Envia um pedido da TudoParts como DAV (Pré-venda / Pedido) para o ERP Uniplus (`POST /public-api/v1/davs`).
+ */
+function uniplusEnviarPedidoDav($db, $cfg, $pedido) {
+    if (empty($cfg['ativo']) || empty($cfg['endpoint'])) {
+        return ['ok' => false, 'skipped' => true, 'mensagem' => 'Integração Uniplus desativada.'];
+    }
+
+    $cliente = is_array($pedido['cliente'] ?? null) ? $pedido['cliente'] : [];
+    $docLimpo = preg_replace('/\D/', '', (string)($cliente['cnpj'] ?? $cliente['documento'] ?? ''));
+    $codigoClienteUniplus = null;
+
+    // 1. Tenta localizar cliente existente no Uniplus pelo CPF/CNPJ
+    if (!empty($docLimpo)) {
+        $docFormatado = $cliente['cnpj'] ?? $cliente['documento'] ?? $docLimpo;
+        $entRes = uniplusRequest($db, $cfg, '/public-api/v1/entidades', 'GET', null, [
+            'cnpjCpf.eq' => $docFormatado,
+            'offset' => 0,
+            'limit' => 5
+        ]);
+        if ($entRes['ok']) {
+            $listaEnt = uniplusExtractList($entRes['data']);
+            if (!empty($listaEnt)) {
+                $codigoClienteUniplus = $listaEnt[0]['codigo'] ?? $listaEnt[0]['id'] ?? null;
+            }
+        }
+        // Tenta também sem máscara se não encontrou
+        if ($codigoClienteUniplus === null && $docFormatado !== $docLimpo) {
+            $entRes2 = uniplusRequest($db, $cfg, '/public-api/v1/entidades', 'GET', null, [
+                'cnpjCpf.eq' => $docLimpo,
+                'offset' => 0,
+                'limit' => 5
+            ]);
+            if ($entRes2['ok']) {
+                $listaEnt2 = uniplusExtractList($entRes2['data']);
+                if (!empty($listaEnt2)) {
+                    $codigoClienteUniplus = $listaEnt2[0]['codigo'] ?? $listaEnt2[0]['id'] ?? null;
+                }
+            }
+        }
+    }
+
+    // 2. Monta itens do DAV
+    $itensPedido = is_array($pedido['itens'] ?? null) ? $pedido['itens'] : [];
+    $itensDav = [];
+    $nrItem = 1;
+    foreach ($itensPedido as $it) {
+        $qtd = floatval($it['quantidade'] ?? $it['qtd'] ?? 1);
+        $vlrUnit = floatval($it['valor_unitario'] ?? $it['preco'] ?? 0);
+        $itensDav[] = [
+            'nrItem' => $nrItem++,
+            'codigoProduto' => (string)($it['codigo'] ?? ''),
+            'descricao' => (string)($it['nome'] ?? ''),
+            'quantidade' => $qtd,
+            'valorUnitario' => $vlrUnit,
+            'valorTotal' => round($qtd * $vlrUnit, 2)
+        ];
+    }
+
+    $filialNum = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '1'));
+    if ($filialNum === '') $filialNum = '1';
+
+    $obs = 'Pedido E-commerce TudoParts ' . ($pedido['dav'] ?? $pedido['id'] ?? '');
+    if (!empty($pedido['observacao_nf'])) {
+        $obs .= ' | ' . $pedido['observacao_nf'];
+    }
+
+    $payloadDav = [
+        'codigoFilial' => intval($filialNum),
+        'observacao' => $obs,
+        'valorFrete' => floatval($pedido['frete']['valor'] ?? 0),
+        'valorTotal' => floatval($pedido['total'] ?? 0),
+        'itens' => $itensDav
+    ];
+
+    if ($codigoClienteUniplus !== null) {
+        $payloadDav['codigoCliente'] = $codigoClienteUniplus;
+    } elseif (!empty($cliente['nome'])) {
+        $payloadDav['nomeCliente'] = $cliente['nome'];
+        if (!empty($docLimpo)) {
+            $payloadDav['cnpjCpf'] = $docLimpo;
+        }
+    }
+
+    $res = uniplusRequest($db, $cfg, '/public-api/v1/davs', 'POST', $payloadDav);
+    if ($res['ok']) {
+        return [
+            'ok' => true,
+            'mensagem' => 'DAV transmitido para o ERP Uniplus com sucesso.',
+            'retorno' => $res['data']
+        ];
+    }
+
+    return [
+        'ok' => false,
+        'erro' => $res['erro'] ?? 'Falha ao enviar DAV para o Uniplus.',
+        'http_code' => $res['http_code'] ?? 0
+    ];
+}

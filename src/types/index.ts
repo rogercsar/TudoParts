@@ -201,11 +201,16 @@ export interface FreightApiConfig {
 
 export interface OniPlusConfig {
   ativo: boolean;
+  ambiente?: 'web' | 'yoda';
   endpoint: string;
+  auth_mode?: 'codigo' | 'credenciais';
   api_key: string;
+  conta?: string;
+  chave_acesso?: string;
   filial_id: string;
   sincronizar_estoque: boolean;
   sincronizar_precos: boolean;
+  importar_novos_produtos?: boolean;
   enviar_pedidos_auto: boolean;
   ultima_sincronizacao?: string;
   total_sincronizados?: number;
