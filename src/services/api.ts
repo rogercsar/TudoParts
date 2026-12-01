@@ -103,6 +103,7 @@ export const api = {
       total_atualizados: number;
       novos?: number;
       atualizados?: number;
+      removidos?: number;
       saldos_lidos?: number;
       has_more?: boolean;
       next_offset?: number;

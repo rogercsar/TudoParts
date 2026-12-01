@@ -69,11 +69,15 @@ $totalLidos = 0;
 $totalNovos = 0;
 $totalAtualizados = 0;
 $totalSaldos = 0;
+$codigosAcumulados = [];
+$sincronizacaoCompleta = false;
 
 for ($loop = 0; $loop < $maxLoops; $loop++) {
     $res = uniplusSyncCatalog($db, $cfg, [
         'offset' => $offset,
-        'max_pages' => 15
+        'max_pages' => 15,
+        'skip_prune' => true,
+        'return_codes' => true
     ]);
 
     if (!$res['ok']) {
@@ -87,19 +91,41 @@ for ($loop = 0; $loop < $maxLoops; $loop++) {
     $totalAtualizados += intval($res['atualizados'] ?? 0);
     $totalSaldos = max($totalSaldos, intval($res['saldos_lidos'] ?? 0));
 
+    if (!empty($res['codigos_sincronizados']) && is_array($res['codigos_sincronizados'])) {
+        foreach ($res['codigos_sincronizados'] as $c) {
+            $codigosAcumulados[(string)$c] = true;
+        }
+    }
+
     if (empty($res['has_more'])) {
+        $sincronizacaoCompleta = true;
         break;
     }
     $offset = intval($res['next_offset'] ?? ($offset + 15));
 }
 
+// Espelho exclusivo Uniplus: remove do MySQL produtos que não existem mais no Uniplus
+$totalRemovidos = 0;
+if ($sincronizacaoCompleta && !empty($codigosAcumulados)) {
+    $stmtTodos = $db->query("SELECT codigo FROM produtos");
+    foreach ($stmtTodos->fetchAll() as $row) {
+        $codLocal = trim((string)$row['codigo']);
+        if (!isset($codigosAcumulados[$codLocal])) {
+            $stmtDel = $db->prepare("DELETE FROM produtos WHERE codigo = ?");
+            $stmtDel->execute([$codLocal]);
+            $totalRemovidos++;
+        }
+    }
+}
+
 $elapsed = round(microtime(true) - $startedAt, 2);
 $output = [
     'ok' => true,
-    'mensagem' => "Cron Uniplus concluído em {$elapsed}s: {$totalNovos} novos, {$totalAtualizados} atualizados.",
+    'mensagem' => "Cron Uniplus concluído em {$elapsed}s: {$totalNovos} novos, {$totalAtualizados} atualizados, {$totalRemovidos} removidos.",
     'total_lidos' => $totalLidos,
     'novos' => $totalNovos,
     'atualizados' => $totalAtualizados,
+    'removidos' => $totalRemovidos,
     'saldos_lidos' => $totalSaldos,
     'duracao_segundos' => $elapsed,
     'executado_em' => date('c')

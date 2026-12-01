@@ -470,6 +470,16 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
     $atualizados = 0;
     $ignorados = 0;
 
+    // Garante que a coluna unidade_medida exista na tabela produtos mesmo antes de rodar a migration manual
+    try {
+        $colCheck = $db->query("SHOW COLUMNS FROM produtos LIKE 'unidade_medida'");
+        if (!$colCheck->fetch()) {
+            $db->exec("ALTER TABLE produtos ADD COLUMN unidade_medida VARCHAR(20) NOT NULL DEFAULT 'UN' AFTER grupo");
+        }
+    } catch (Exception $e) {
+        error_log('Uniplus ensure unidade_medida column: ' . $e->getMessage());
+    }
+
     // Carregar códigos já existentes na loja para saber o que atualizar/inserir
     $existentes = [];
     $stmtEx = $db->query("SELECT codigo, preco, estoque, imagem_url, fotos FROM produtos");
@@ -481,10 +491,12 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
 
     $stmtInsert = $db->prepare("
         INSERT INTO produtos
-            (id, codigo, part_number, nome, grupo, preco, estoque, fotos, imagem_url, tags, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, observacao_catalogo, ativo)
+            (id, codigo, part_number, nome, grupo, unidade_medida, preco, estoque, fotos, imagem_url, tags, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, observacao_catalogo, ativo)
         VALUES
-            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
+
+    $codigosUniplus = [];
 
     foreach ($produtosUniplus as $p) {
         $codigo = trim((string)($p['codigo'] ?? ''));
@@ -493,6 +505,7 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
             $ignorados++;
             continue;
         }
+        $codigosUniplus[$codigo] = true;
 
         // Preço: prioriza preço específico da filial em `precos[]` (ProdutoApi oficial), depois `preco` raiz
         $preco = isset($p['preco']) ? floatval($p['preco']) : 0.0;
@@ -508,6 +521,8 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
 
         $ean = trim((string)($p['ean'] ?? $p['codigoBarras'] ?? ''));
         $partNumber = trim((string)($p['referencia'] ?? $p['codigoFabricante'] ?? $p['partNumber'] ?? $codigo));
+        $unidadeMedida = strtoupper(substr(trim((string)($p['unidadeMedida'] ?? 'UN')), 0, 20));
+        if ($unidadeMedida === '') $unidadeMedida = 'UN';
         $pesoKg = floatval($p['pesoShop'] ?? $p['peso'] ?? $p['pesoBruto'] ?? $p['pesoLiquido'] ?? 0);
         $alturaCm = floatval($p['alturaShop'] ?? $p['altura'] ?? 0);
         $larguraCm = floatval($p['larguraShop'] ?? $p['largura'] ?? 0);
@@ -562,8 +577,8 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
         }
 
         if (isset($existentes[$codigo])) {
-            $sets = ['nome = ?', 'ean = ?', 'ativo = ?'];
-            $vals = [$nome, $ean, $ativo];
+            $sets = ['nome = ?', 'grupo = ?', 'unidade_medida = ?', 'ean = ?', 'ativo = ?'];
+            $vals = [$nome, $grupoNome, $unidadeMedida, $ean, $ativo];
 
             if ($partNumber !== '') {
                 $sets[] = 'part_number = COALESCE(NULLIF(part_number, ""), ?)';
@@ -613,6 +628,7 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
                 $partNumber,
                 $nome,
                 $grupoNome,
+                $unidadeMedida,
                 $preco,
                 $estoque !== null ? $estoque : 0,
                 json_encode($fotosUniplus),
@@ -631,6 +647,19 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
             $novos++;
         } else {
             $ignorados++;
+        }
+    }
+
+    // 3.5. Espelho Exclusivo Uniplus: remove do MySQL produtos que não existem mais no Uniplus (somente em sincronização completa)
+    $removidos = 0;
+    $skipPrune = !empty($options['skip_prune']);
+    if (!$skipPrune && $startOffset === 0 && !$prodRes['has_more'] && !empty($codigosUniplus)) {
+        foreach (array_keys($existentes) as $codLocal) {
+            if (!isset($codigosUniplus[$codLocal])) {
+                $stmtDel = $db->prepare("DELETE FROM produtos WHERE codigo = ?");
+                $stmtDel->execute([$codLocal]);
+                $removidos++;
+            }
         }
     }
 
@@ -656,19 +685,32 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
         error_log('Uniplus update sync metadata error: ' . $e->getMessage());
     }
 
-    return [
+    $msgResumo = "Sincronização com ERP Uniplus concluída! {$novos} novos, {$atualizados} atualizados";
+    if ($removidos > 0) {
+        $msgResumo .= ", {$removidos} removidos (espelho exclusivo Uniplus)";
+    }
+    $msgResumo .= ".";
+
+    $out = [
         'ok' => true,
-        'mensagem' => "Sincronização com ERP Uniplus concluída! {$novos} novos e {$atualizados} atualizados.",
+        'mensagem' => $msgResumo,
         'total_lidos' => count($produtosUniplus),
         'total_atualizados' => $totalSincronizados,
         'novos' => $novos,
         'atualizados' => $atualizados,
+        'removidos' => $removidos,
         'ignorados' => $ignorados,
         'saldos_lidos' => $saldosLidos,
         'has_more' => $prodRes['has_more'],
         'next_offset' => $prodRes['next_offset'],
         'ultima_sincronizacao' => $ultimaSync
     ];
+
+    if (!empty($options['return_codes'])) {
+        $out['codigos_sincronizados'] = array_keys($codigosUniplus);
+    }
+
+    return $out;
 }
 
 /**

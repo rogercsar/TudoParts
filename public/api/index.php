@@ -794,6 +794,7 @@ if ($route === 'produtos') {
             foreach ($produtos as &$p) {
                 $p['preco'] = floatval($p['preco']);
                 $p['estoque'] = intval($p['estoque']);
+                $p['unidade_medida'] = !empty($p['unidade_medida']) ? strtoupper((string)$p['unidade_medida']) : 'UN';
                 $p['ativo'] = (bool) $p['ativo'];
                 $p['mais_vendido'] = (bool) $p['mais_vendido'];
                 $p['fotos'] = json_decode($p['fotos'] ?: '[]', true) ?: [];
@@ -818,14 +819,16 @@ if ($route === 'produtos') {
         }
     } elseif ($method === 'POST') {
         $body['id'] = $body['id'] ?? $body['codigo'] ?? ('prod_' . time());
+        $unidMed = !empty($body['unidade_medida']) ? strtoupper(substr(trim((string)$body['unidade_medida']), 0, 20)) : 'UN';
         if ($db) {
-            $stmt = $db->prepare("INSERT INTO produtos (id, codigo, part_number, nome, grupo, preco, estoque, fotos, imagem_url, tags, maquinas, fabricante, observacao_catalogo, ativo, mais_vendido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt = $db->prepare("INSERT INTO produtos (id, codigo, part_number, nome, grupo, unidade_medida, preco, estoque, fotos, imagem_url, tags, maquinas, fabricante, observacao_catalogo, ativo, mais_vendido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             $stmt->execute([
                 $body['id'],
                 $body['codigo'],
                 $body['part_number'] ?? '',
                 $body['nome'],
                 $body['grupo'] ?? 'GERAL',
+                $unidMed,
                 floatval($body['preco'] ?? 0),
                 intval($body['estoque'] ?? 0),
                 json_encode($body['fotos'] ?? []),
@@ -855,6 +858,7 @@ if (preg_match('#^produtos/(.+)$#', $route, $m)) {
             if ($item) {
                 $item['preco'] = floatval($item['preco']);
                 $item['estoque'] = intval($item['estoque']);
+                $item['unidade_medida'] = !empty($item['unidade_medida']) ? strtoupper((string)$item['unidade_medida']) : 'UN';
                 $item['ativo'] = (bool) $item['ativo'];
                 $item['mais_vendido'] = (bool) $item['mais_vendido'];
                 $item['fotos'] = json_decode($item['fotos'] ?: '[]', true) ?: [];
@@ -882,38 +886,35 @@ if (preg_match('#^produtos/(.+)$#', $route, $m)) {
 }
 
 // ----------------------------------------------------
-// 6. GRUPOS E CATEGORIAS
+// 6. GRUPOS E CATEGORIAS (Dinâmico conforme produtos sincronizados do Uniplus)
 // ----------------------------------------------------
 if ($route === 'grupos') {
-    $gruposPadrao = [
-        ['id' => '1', 'grupo' => 'SISTEMA DE FREIOS', 'nome' => 'SISTEMA DE FREIOS', 'slug' => 'sistema-de-freios', 'icone' => 'Disc', 'com_saldo' => 520, 'destaque' => true],
-        ['id' => '2', 'grupo' => 'FILTROS DE AR', 'nome' => 'FILTROS DE AR', 'slug' => 'filtros-de-ar', 'icone' => 'Wind', 'com_saldo' => 310, 'destaque' => true],
-        ['id' => '3', 'grupo' => 'EIXO & TRANSMISSAO', 'nome' => 'EIXO & TRANSMISSAO', 'slug' => 'eixo-e-transmissao', 'icone' => 'Layers', 'com_saldo' => 450, 'destaque' => true],
-        ['id' => '4', 'grupo' => 'SISTEMA DE LUBRIFICACAO', 'nome' => 'SISTEMA DE LUBRIFICACAO', 'slug' => 'sistema-de-lubrificacao', 'icone' => 'Droplet', 'com_saldo' => 190, 'destaque' => false],
-        ['id' => '5', 'grupo' => 'FLUIDOS & QUIMICOS', 'nome' => 'FLUIDOS & QUIMICOS', 'slug' => 'fluidos-e-quimicos', 'icone' => 'Shield', 'com_saldo' => 280, 'destaque' => false],
-        ['id' => '6', 'grupo' => 'TRANSMISSAO & CONVERSOR', 'nome' => 'TRANSMISSAO & CONVERSOR', 'slug' => 'transmissao-e-conversor', 'icone' => 'Cpu', 'com_saldo' => 160, 'destaque' => false],
-        ['id' => '7', 'grupo' => 'MOTOR & COMPONENTES', 'nome' => 'MOTOR & COMPONENTES', 'slug' => 'motor-e-componentes', 'icone' => 'Zap', 'com_saldo' => 640, 'destaque' => true],
-        ['id' => '8', 'grupo' => 'SISTEMA DE COMBUSTIVEL', 'nome' => 'SISTEMA DE COMBUSTIVEL', 'slug' => 'sistema-de-combustivel', 'icone' => 'Flame', 'com_saldo' => 220, 'destaque' => false]
-    ];
+    $gruposLista = [];
 
     if ($db) {
         try {
-            $stmt = $db->query("SELECT grupo, COUNT(*) as qtd, SUM(estoque) as saldo FROM produtos WHERE ativo = 1 GROUP BY grupo");
+            $stmt = $db->query("SELECT grupo, COUNT(*) as qtd, SUM(CASE WHEN estoque > 0 THEN 1 ELSE 0 END) as com_saldo FROM produtos WHERE ativo = 1 AND grupo IS NOT NULL AND grupo <> '' GROUP BY grupo ORDER BY grupo ASC");
             $dbGrupos = $stmt->fetchAll();
-            $map = [];
+            $idx = 1;
             foreach ($dbGrupos as $dg) {
-                $map[$dg['grupo']] = intval($dg['saldo'] ?: $dg['qtd']);
-            }
-            foreach ($gruposPadrao as &$gp) {
-                if (isset($map[$gp['grupo']])) {
-                    $gp['com_saldo'] = $map[$gp['grupo']];
-                }
+                $nomeGrp = trim((string)$dg['grupo']);
+                $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $nomeGrp));
+                $gruposLista[] = [
+                    'id' => (string)$idx++,
+                    'grupo' => $nomeGrp,
+                    'nome' => $nomeGrp,
+                    'slug' => trim($slug, '-'),
+                    'icone' => 'Layers',
+                    'com_saldo' => intval($dg['com_saldo'] ?: $dg['qtd']),
+                    'destaque' => true
+                ];
             }
         } catch (Exception $e) {
+            error_log('Erro ao listar grupos dinâmicos: ' . $e->getMessage());
         }
     }
 
-    echo json_encode(['ok' => true, 'grupos' => $gruposPadrao]);
+    echo json_encode(['ok' => true, 'grupos' => $gruposLista]);
     exit;
 }
 

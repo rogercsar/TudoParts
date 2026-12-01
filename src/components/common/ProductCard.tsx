@@ -71,7 +71,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenDetail,
                 : 'bg-rose-50 text-rose-600 border border-rose-200'
             }`}
           >
-            {temEstoque ? `${product.estoque} un` : 'sem estoque'}
+            {temEstoque ? `${product.estoque} ${(product.unidade_medida || 'UN').toLowerCase()}` : 'sem estoque'}
           </span>
 
           <span className="preco font-display font-extrabold text-sm sm:text-base text-slate-900">

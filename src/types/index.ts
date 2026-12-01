@@ -4,6 +4,7 @@ export interface Product {
   part_number?: string;
   nome: string;
   grupo: string;
+  unidade_medida?: string;
   preco: number;
   estoque: number;
   fotos?: string[];

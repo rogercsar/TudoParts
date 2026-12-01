@@ -2953,6 +2953,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                     className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
                   />
                 </div>
+                <div>
+                  <label className="block text-slate-700 mb-1 font-bold">Unidade de Medida</label>
+                  <input
+                    type="text"
+                    value={editingProduct.unidade_medida || 'UN'}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, unidade_medida: e.target.value.toUpperCase() })}
+                    placeholder="UN, PC, CX, L, KG"
+                    maxLength={20}
+                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-mono uppercase outline-none focus:border-[#d4af37] focus:bg-white"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

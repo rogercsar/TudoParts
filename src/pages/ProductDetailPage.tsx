@@ -145,7 +145,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
             <div className="sl">Disponibilidade</div>
             <div className={`disp-box ${temEstoque ? '' : 'no'}`}>
               <small>Saldo em estoque</small>
-              <b>{temEstoque ? `${product.estoque} UN` : 'ESGOTADO'}</b>
+              <b>{temEstoque ? `${product.estoque} ${(product.unidade_medida || 'UN').toUpperCase()}` : 'ESGOTADO'}</b>
             </div>
           </div>
 
@@ -153,7 +153,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productCod
           {isUnlocked ? (
             <div className="prod-preco">
               R$ {Number(product.preco).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              <small>preço de parceiro</small>
+              <small>por {(product.unidade_medida || 'UN').toUpperCase()} · preço de parceiro</small>
             </div>
           ) : (
             <div className="my-5 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80">
