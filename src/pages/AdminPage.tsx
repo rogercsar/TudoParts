@@ -378,12 +378,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     api.getOrders().then((d) => setOrders(d.pedidos || [])).catch(() => { });
   };
 
+  const YODA_FIXED_AUTH = 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50';
+
   const defaultUniplusConfig = {
     ativo: false,
-    ambiente: 'web' as 'web' | 'yoda',
-    endpoint: 'https://sophos-04.webuniplus.com',
+    ambiente: 'yoda' as 'web' | 'yoda',
+    endpoint: 'https://localhost:8443',
     auth_mode: 'codigo' as 'codigo' | 'credenciais',
-    api_key: '',
+    api_key: YODA_FIXED_AUTH,
     conta: '',
     chave_acesso: '',
     filial_id: '1',
@@ -2526,11 +2528,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                       </label>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {/* Ambiente: Uniplus Web vs Yoda Desktop */}
+                        {/* Ambiente: Uniplus Desktop (Yoda) vs Uniplus Web */}
                         <div>
                           <label className="block text-xs font-bold text-slate-700 mb-1">Ambiente do Servidor Uniplus</label>
                           <select
-                            value={config.oniplus?.ambiente || 'web'}
+                            value={config.oniplus?.ambiente || 'yoda'}
                             onChange={(e) => {
                               const amb = e.target.value as 'web' | 'yoda';
                               const current = { ...defaultUniplusConfig, ...(config.oniplus || {}) };
@@ -2541,24 +2543,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                                   ambiente: amb,
                                   endpoint: amb === 'yoda'
                                     ? (current.endpoint && current.endpoint.includes(':8443') ? current.endpoint : 'https://localhost:8443')
-                                    : (current.endpoint && !current.endpoint.includes('localhost:8443') ? current.endpoint : 'https://sophos-04.webuniplus.com'),
+                                    : (current.endpoint && !current.endpoint.includes(':8443') ? current.endpoint : 'https://sophos-04.webuniplus.com'),
                                   auth_mode: amb === 'yoda' ? 'codigo' : (current.auth_mode || 'codigo'),
-                                  api_key: amb === 'yoda' && !current.api_key
-                                    ? 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50'
-                                    : current.api_key
+                                  api_key: amb === 'yoda'
+                                    ? YODA_FIXED_AUTH
+                                    : (current.api_key === YODA_FIXED_AUTH ? '' : current.api_key)
                                 }
                               });
                             }}
                             className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
                           >
-                            <option value="web">Uniplus Web (Nuvem / Cloud)</option>
                             <option value="yoda">Uniplus Desktop (Servidor Yoda · Porta 8443)</option>
+                            <option value="web">Uniplus Web (Nuvem / Cloud)</option>
                           </select>
                         </div>
 
                         {/* Endereço do Servidor */}
                         <div className="sm:col-span-2 lg:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Endereço do Servidor Uniplus (URL ou IP)</label>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            {(config.oniplus?.ambiente || 'yoda') === 'yoda'
+                              ? 'Endereço do Servidor Yoda (IP ou DDNS + porta fixa :8443)'
+                              : 'Endereço do Servidor Uniplus Web (URL)'}
+                          </label>
                           <input
                             type="text"
                             value={config.oniplus?.endpoint || ''}
@@ -2568,27 +2574,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                                 oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), endpoint: e.target.value }
                               })
                             }
-                            placeholder={config.oniplus?.ambiente === 'yoda' ? 'https://localhost:8443' : 'https://sophos-04.webuniplus.com'}
+                            placeholder={(config.oniplus?.ambiente || 'yoda') === 'yoda' ? 'https://SEU_IP_OU_DDNS:8443' : 'https://sophos-04.webuniplus.com'}
                             className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
                           />
-                        </div>
-
-                        {/* Modo de Autenticação OAuth2 */}
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Método de Credencial OAuth2</label>
-                          <select
-                            value={config.oniplus?.auth_mode || 'codigo'}
-                            onChange={(e) =>
-                              setConfig({
-                                ...config,
-                                oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), auth_mode: e.target.value as 'codigo' | 'credenciais' }
-                              })
-                            }
-                            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
-                          >
-                            <option value="codigo">Código de Autorização (Base64)</option>
-                            <option value="credenciais">Conta (client_id) + Chave de Acesso</option>
-                          </select>
                         </div>
 
                         {/* Código da Filial */}
@@ -2608,14 +2596,56 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                           />
                         </div>
 
-                        <div className="flex items-end">
+                        {(config.oniplus?.ambiente || 'yoda') === 'web' && (
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1">Método de Credencial OAuth2</label>
+                            <select
+                              value={config.oniplus?.auth_mode || 'codigo'}
+                              onChange={(e) =>
+                                setConfig({
+                                  ...config,
+                                  oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), auth_mode: e.target.value as 'codigo' | 'credenciais' }
+                                })
+                              }
+                              className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-[#d4af37] focus:bg-white"
+                            >
+                              <option value="codigo">Código de Autorização (Base64)</option>
+                              <option value="credenciais">Conta (client_id) + Chave de Acesso</option>
+                            </select>
+                          </div>
+                        )}
+
+                        <div className={`flex items-end ${(config.oniplus?.ambiente || 'yoda') === 'yoda' ? 'sm:col-span-1 lg:col-span-2' : ''}`}>
                           <div className="w-full h-10 px-3 rounded-xl bg-slate-100 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between font-mono">
-                            <span>Scope: public-api</span>
-                            <span className="text-emerald-700 font-bold">OAuth2</span>
+                            <span>OAuth2 · grant_type=client_credentials · scope=public-api</span>
+                            <span className="text-emerald-700 font-bold">
+                              {(config.oniplus?.ambiente || 'yoda') === 'yoda' ? 'SSL -k (60 min)' : 'Web (24h)'}
+                            </span>
                           </div>
                         </div>
 
-                        {(config.oniplus?.auth_mode || 'codigo') === 'codigo' ? (
+                        {(config.oniplus?.ambiente || 'yoda') === 'yoda' ? (
+                          <div className="sm:col-span-2 lg:col-span-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <label className="block text-xs font-bold text-slate-700">
+                                Código de Autorização Fixo — Uniplus Desktop (Servidor Yoda)
+                              </label>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                CHAVE FIXA OFICIAL · SEM CONTA
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              readOnly
+                              value={YODA_FIXED_AUTH}
+                              className="w-full h-10 px-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 font-mono outline-none select-all"
+                            />
+                            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed">
+                              <b>Atenção para Servidor Yoda (Desktop) + Hospedagem Locaweb:</b>
+                              {' '}No Desktop a chave é fixa (<code>dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50</code>), a porta é <b>8443</b> e o certificado auto-assinado já é aceito automaticamente (equivalente a <code>curl -k</code>). Como o site roda na Locaweb, informe acima o <b>IP público ou DDNS da sua empresa na porta 8443</b> (ex.: <code>https://SEU_IP:8443</code>) com redirecionamento da porta 8443 ativo no roteador.
+                            </div>
+                          </div>
+                        ) : (config.oniplus?.auth_mode || 'codigo') === 'codigo' ? (
                           <div className="sm:col-span-2 lg:col-span-3">
                             <label className="block text-xs font-bold text-slate-700 mb-1">
                               Código de Autorização (Uniplus Web → Ferramentas → Configuração da API)
@@ -2629,14 +2659,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                                   oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), api_key: e.target.value }
                                 })
                               }
-                              placeholder={config.oniplus?.ambiente === 'yoda' ? 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50' : 'Cole aqui o código de autorização Base64'}
+                              placeholder="Cole aqui o código de autorização Base64"
                               className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
                             />
-                            {config.oniplus?.ambiente === 'yoda' && (
-                              <span className="text-[11px] text-slate-500 block mt-1">
-                                No Servidor Yoda (Desktop), o código fixo padrão é <code>dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50</code> com certificado auto-assinado aceito automaticamente.
-                              </span>
-                            )}
                           </div>
                         ) : (
                           <>

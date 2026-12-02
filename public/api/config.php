@@ -40,13 +40,14 @@ define('CARVALIMA_CNPJ_PAGADOR', '64343943000108'); // CNPJ Oficial TudoParts
 define('CARVALIMA_CEP_ORIGEM', '78132500');         // Sede Várzea Grande - MT
 
 // ----------------------------------------------------
-// Integração Oficial ERP Uniplus (API REST OAuth2 · Web / Yoda)
+// Integração Oficial ERP Uniplus (API REST OAuth2 · Desktop Yoda / Web)
 // (Também pode ser configurado diretamente no Painel Admin -> Configurações -> ERP Uniplus)
 // ----------------------------------------------------
-define('UNIPLUS_ENDPOINT', 'https://sophos-04.webuniplus.com'); // Ex: https://sophos-04.webuniplus.com ou https://localhost:8443
-define('UNIPLUS_AUTH_CODE', '');   // Código de Autorização Base64 (Uniplus Web -> Ferramentas -> Configuração da API)
-define('UNIPLUS_CONTA', '');       // Opcional: client_id (Conta) caso não informe o código Base64 pronto
-define('UNIPLUS_CHAVE_ACESSO', '');// Opcional: client_secret (Chave de acesso)
+define('UNIPLUS_AMBIENTE', 'yoda'); // 'yoda' (Uniplus Desktop porta 8443) ou 'web' (Uniplus Web Nuvem)
+define('UNIPLUS_ENDPOINT', 'https://localhost:8443'); // No servidor Locaweb, use https://IP_OU_DDNS_DA_EMPRESA:8443
+define('UNIPLUS_AUTH_CODE', 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50'); // Chave fixa oficial do Uniplus Desktop (Yoda)
+define('UNIPLUS_CONTA', '');       // Usado apenas no Uniplus Web (client_id)
+define('UNIPLUS_CHAVE_ACESSO', '');// Usado apenas no Uniplus Web (client_secret)
 define('UNIPLUS_FILIAL_ID', '1');  // Código numérico da Filial no Uniplus
 define('UNIPLUS_CRON_TOKEN', 'tp_uniplus_sync_2026'); // Token de segurança para rodar api/cron_uniplus.php via URL agendada
 

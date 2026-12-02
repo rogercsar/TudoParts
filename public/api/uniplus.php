@@ -15,10 +15,10 @@ define('UNIPLUS_YODA_DEFAULT_AUTH', 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50');
 function uniplusGetConfig($db, $override = []) {
     $defaults = [
         'ativo' => false,
-        'ambiente' => 'web', // 'web' ou 'yoda'
-        'endpoint' => defined('UNIPLUS_ENDPOINT') ? UNIPLUS_ENDPOINT : 'https://sophos-04.webuniplus.com',
-        'auth_mode' => 'codigo', // 'codigo' (Base64 pronto) ou 'credenciais' (conta + chave_acesso)
-        'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : '',
+        'ambiente' => defined('UNIPLUS_AMBIENTE') ? UNIPLUS_AMBIENTE : 'yoda', // 'yoda' (Desktop 8443) ou 'web' (Cloud)
+        'endpoint' => defined('UNIPLUS_ENDPOINT') ? UNIPLUS_ENDPOINT : 'https://localhost:8443',
+        'auth_mode' => 'codigo', // 'codigo' (Base64 pronto / Yoda fixo) ou 'credenciais' (conta + chave_acesso Web)
+        'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : UNIPLUS_YODA_DEFAULT_AUTH,
         'conta' => defined('UNIPLUS_CONTA') ? UNIPLUS_CONTA : '',
         'chave_acesso' => defined('UNIPLUS_CHAVE_ACESSO') ? UNIPLUS_CHAVE_ACESSO : '',
         'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '1',
@@ -58,7 +58,27 @@ function uniplusGetConfig($db, $override = []) {
         }
     }
 
-    $defaults['endpoint'] = rtrim(trim((string)($defaults['endpoint'] ?? '')), '/');
+    // Normaliza endereço do servidor (no Yoda Desktop garante https:// e porta :8443 quando omitidos)
+    $ep = rtrim(trim((string)($defaults['endpoint'] ?? '')), '/');
+    if ($ep !== '' && strtolower((string)($defaults['ambiente'] ?? 'yoda')) === 'yoda') {
+        if (!preg_match('#^https?://#i', $ep)) {
+            $ep = 'https://' . $ep;
+        }
+        $parts = parse_url($ep);
+        if (is_array($parts) && !empty($parts['host']) && empty($parts['port'])) {
+            $scheme = $parts['scheme'] ?? 'https';
+            $path = $parts['path'] ?? '';
+            $ep = "{$scheme}://{$parts['host']}:8443" . rtrim($path, '/');
+        }
+    }
+    $defaults['endpoint'] = $ep;
+
+    // No Uniplus Desktop (Yoda), a chave de autorização é sempre fixa (não existe conceito de contas)
+    if (strtolower((string)($defaults['ambiente'] ?? 'yoda')) === 'yoda') {
+        $defaults['auth_mode'] = 'codigo';
+        $defaults['api_key'] = UNIPLUS_YODA_DEFAULT_AUTH;
+    }
+
     return $defaults;
 }
 
@@ -66,18 +86,18 @@ function uniplusGetConfig($db, $override = []) {
  * Monta o Código de Autorização Base64 para o header `Authorization: Basic ...`
  */
 function uniplusResolveBasicAuth($cfg) {
-    $ambiente = strtolower(trim((string)($cfg['ambiente'] ?? 'web')));
+    $ambiente = strtolower(trim((string)($cfg['ambiente'] ?? 'yoda')));
     $authMode = strtolower(trim((string)($cfg['auth_mode'] ?? 'codigo')));
     $apiKey = trim((string)($cfg['api_key'] ?? ''));
     $conta = trim((string)($cfg['conta'] ?? ''));
     $chave = trim((string)($cfg['chave_acesso'] ?? ''));
 
-    // Se modo Yoda (Desktop) e nenhuma chave informada, utiliza o código fixo oficial do Yoda
-    if ($ambiente === 'yoda' && empty($apiKey) && empty($conta)) {
+    // No Uniplus Desktop (Servidor Yoda) não existe conceito de contas — a chave é sempre fixa!
+    if ($ambiente === 'yoda') {
         return UNIPLUS_YODA_DEFAULT_AUTH;
     }
 
-    // Se o usuário escolheu Conta + Chave de Acesso (client_id + client_secret)
+    // Se o usuário escolheu Conta + Chave de Acesso (client_id + client_secret) no Uniplus Web
     if ($authMode === 'credenciais' || (!empty($conta) && !empty($chave) && empty($apiKey))) {
         if (!empty($conta) && !empty($chave)) {
             return base64_encode($conta . ':' . $chave);
@@ -186,9 +206,15 @@ function uniplusGetAccessToken($db, $cfg, $forceRefresh = false) {
     ]);
     curl_setopt($ch, CURLOPT_TIMEOUT, 15);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
-    // Aceita certificados auto-assinados (Yoda Desktop na porta 8443)
+    // Aceita certificados auto-assinados do Servidor Yoda Desktop (equivalente a curl -k)
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+    if (defined('CURLOPT_SSL_VERIFYSTATUS')) {
+        curl_setopt($ch, CURLOPT_SSL_VERIFYSTATUS, false);
+    }
+    if (defined('CURLOPT_SSL_VERIFYSTATUS')) {
+        curl_setopt($ch, CURLOPT_SSL_VERIFYSTATUS, false);
+    }
 
     $raw = curl_exec($ch);
     $curlErr = curl_error($ch);
@@ -196,10 +222,13 @@ function uniplusGetAccessToken($db, $cfg, $forceRefresh = false) {
     curl_close($ch);
 
     if ($raw === false || !empty($curlErr)) {
+        $dicaLocalhost = (stripos($endpoint, 'localhost') !== false || strpos($endpoint, '127.0.0.1') !== false)
+            ? ' (Atenção: se o site está hospedado na Locaweb, "localhost:8443" aponta para o servidor da Locaweb e não para o PC da empresa — informe o IP público ou DDNS da empresa com a porta 8443 liberada no roteador.)'
+            : '';
         return [
             'ok' => false,
             'http_code' => $httpCode,
-            'erro' => 'Falha de conexão com o servidor Uniplus (' . $url . '): ' . $curlErr
+            'erro' => 'Falha de conexão com o servidor Uniplus (' . $url . '): ' . $curlErr . $dicaLocalhost
         ];
     }
 
@@ -274,6 +303,9 @@ function uniplusRequest($db, $cfg, $path, $method = 'GET', $bodyData = null, $qu
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+    if (defined('CURLOPT_SSL_VERIFYSTATUS')) {
+        curl_setopt($ch, CURLOPT_SSL_VERIFYSTATUS, false);
+    }
 
     if ($bodyData !== null && in_array(strtoupper($method), ['POST', 'PUT', 'PATCH'])) {
         curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($bodyData));

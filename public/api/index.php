@@ -1234,10 +1234,10 @@ if ($route === 'config') {
         ],
         'oniplus' => [
             'ativo' => false,
-            'ambiente' => 'web',
-            'endpoint' => defined('UNIPLUS_ENDPOINT') ? UNIPLUS_ENDPOINT : 'https://sophos-04.webuniplus.com',
+            'ambiente' => defined('UNIPLUS_AMBIENTE') ? UNIPLUS_AMBIENTE : 'yoda',
+            'endpoint' => defined('UNIPLUS_ENDPOINT') ? UNIPLUS_ENDPOINT : 'https://localhost:8443',
             'auth_mode' => 'codigo',
-            'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : '',
+            'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50',
             'conta' => defined('UNIPLUS_CONTA') ? UNIPLUS_CONTA : '',
             'chave_acesso' => defined('UNIPLUS_CHAVE_ACESSO') ? UNIPLUS_CHAVE_ACESSO : '',
             'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '1',
