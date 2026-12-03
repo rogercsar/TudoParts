@@ -23,7 +23,7 @@ define('DB_NAME', 'tudopartsecia');
 define('DB_USER', 'tudopartsecia');
 
 // Senha do banco de dados
-define('DB_PASS', 'Imigrantes20@2');
+define('DB_PASS', 'Imigrantes20@');
 
 // Charset recomendado
 define('DB_CHARSET', 'utf8mb4');
