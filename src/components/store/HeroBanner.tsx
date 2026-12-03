@@ -25,7 +25,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onNavigateCatalog }) => 
         </h2>
 
         <p className="text-sm text-slate-300 mt-3.5 leading-relaxed">
-          Estoque centralizado com envio seguro CIF para todo o Brasil ou retirada imediata no Centro de Distribuição em Indaial/SC. Peças de alto rendimento para pás carregadeiras e escavadeiras.
+          Estoque centralizado com envio rápido para Mato Grosso ou retirada imediata no Centro de Distribuição em Várzea Grande/MT. Peças de alto rendimento para pás carregadeiras e escavadeiras.
         </p>
 
         <div className="flex flex-wrap items-center gap-4 mt-7">

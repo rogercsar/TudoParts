@@ -1226,7 +1226,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                       <div className="absolute top-0 inset-x-0 h-1 gold-gradient"></div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Peças no Catálogo</span>
                       <b className="font-display text-2xl text-slate-900 block mt-2">{stats.produtosAtivos}</b>
-                      <span className="text-xs text-slate-500 mt-1 block">Pronta-entrega Indaial/SC</span>
+                      <span className="text-xs text-slate-500 mt-1 block">Pronta-entrega Várzea Grande/MT</span>
                     </div>
                   </div>
 

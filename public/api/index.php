@@ -1317,42 +1317,45 @@ if ($route === 'config') {
 // 11. STATS / DASHBOARD
 // ----------------------------------------------------
 if ($route === 'stats') {
+    $totalVendas = 0.00;
+    $totalPedidos = 0;
+    $pedidosAndamento = 0;
+    $produtosAtivos = 0;
+    $totalLeads = 0;
+    $leadsNovos = 0;
+
     if ($db) {
         try {
             $totalVendas = floatval($db->query("SELECT COALESCE(SUM(total), 0) FROM pedidos")->fetchColumn());
             $totalPedidos = intval($db->query("SELECT COUNT(*) FROM pedidos")->fetchColumn());
             $pedidosAndamento = intval($db->query("SELECT COUNT(*) FROM pedidos WHERE status NOT IN ('entregue', 'cancelado')")->fetchColumn());
+        } catch (Exception $e) {
+            error_log("Erro ao buscar stats de pedidos: " . $e->getMessage());
+        }
+
+        try {
             $produtosAtivos = intval($db->query("SELECT COUNT(*) FROM produtos WHERE ativo = 1")->fetchColumn());
+        } catch (Exception $e) {
+            error_log("Erro ao buscar stats de produtos: " . $e->getMessage());
+        }
+
+        try {
             $totalLeads = intval($db->query("SELECT COUNT(*) FROM leads")->fetchColumn());
             $leadsNovos = intval($db->query("SELECT COUNT(*) FROM leads WHERE status = 'Novo'")->fetchColumn());
-
-            echo json_encode([
-                'ok' => true,
-                'stats' => [
-                    'totalVendas' => $totalVendas,
-                    'totalPedidos' => $totalPedidos,
-                    'pedidosAndamento' => $pedidosAndamento,
-                    'produtosAtivos' => $produtosAtivos,
-                    'totalLeads' => $totalLeads,
-                    'leadsNovos' => $leadsNovos
-                ]
-            ]);
-            exit;
         } catch (Exception $e) {
-            error_log("Erro ao buscar stats do MySQL: " . $e->getMessage());
+            error_log("Erro ao buscar stats de leads: " . $e->getMessage());
         }
     }
 
-    // Fallback com valores zerados reais
     echo json_encode([
         'ok' => true,
         'stats' => [
-            'totalVendas' => 0.00,
-            'totalPedidos' => 0,
-            'pedidosAndamento' => 0,
-            'produtosAtivos' => 40,
-            'totalLeads' => 0,
-            'leadsNovos' => 0
+            'totalVendas' => $totalVendas,
+            'totalPedidos' => $totalPedidos,
+            'pedidosAndamento' => $pedidosAndamento,
+            'produtosAtivos' => $produtosAtivos,
+            'totalLeads' => $totalLeads,
+            'leadsNovos' => $leadsNovos
         ]
     ]);
     exit;
