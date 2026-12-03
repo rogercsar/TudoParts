@@ -16,6 +16,14 @@ $tokResp = Invoke-RestMethod -Uri "$Yoda/oauth/token" -Method Post `
 $tok = $tokResp.access_token
 $hdr = @{ Authorization = "Bearer $tok"; Accept = "application/json" }
 
+function Get-YodaJson {
+    param([string]$Path)
+    $resp = Invoke-WebRequest -Uri "$Yoda$Path" -Headers $hdr -UseBasicParsing -TimeoutSec 20
+    $bytes = $resp.RawContentStream.ToArray()
+    $txt = [System.Text.Encoding]::UTF8.GetString($bytes)
+    return ($txt | ConvertFrom-Json)
+}
+
 function Try-Get {
     param([string]$Label, [string]$Path)
     Write-Host "`n=== $Label ($Path) ===" -ForegroundColor Cyan
@@ -23,7 +31,7 @@ function Try-Get {
         $resp = Invoke-WebRequest -Uri "$Yoda$Path" -Headers $hdr -UseBasicParsing -TimeoutSec 20
         $bytes = $resp.RawContentStream.ToArray()
         $txt = [System.Text.Encoding]::UTF8.GetString($bytes)
-        if ($txt.Length -gt 1200) { $txt = $txt.Substring(0, 1200) + "... [truncado]" }
+        if ($txt.Length -gt 2000) { $txt = $txt.Substring(0, 2000) + "... [truncado]" }
         Write-Host $txt
     } catch {
         Write-Host "ERRO: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -36,14 +44,42 @@ function Try-Get {
     }
 }
 
-Try-Get "1) Todas as Filiais" "/public-api/v1/commons/filial?offset=0&limit=50"
-Try-Get "2) Todos os Locais de Estoque" "/public-api/v1/commons/localestoque?offset=0&limit=50"
-Try-Get "3) Saldo v2 com saldo.gt=0" "/public-api/v2/saldo-estoque?saldo.gt=0&offset=0&limit=5"
-Try-Get "4) Saldo v2 com localEstoque=1" "/public-api/v2/saldo-estoque?filial=1&localEstoque=1&offset=0&limit=5"
-Try-Get "5) Commons saldoestoque" "/public-api/v1/commons/saldoestoque?offset=0&limit=3"
-Try-Get "6) Commons complementoprodutofilial" "/public-api/v1/commons/complementoprodutofilial?offset=0&limit=3"
-Try-Get "7) V1 saldo-estoque" "/public-api/v1/saldo-estoque?offset=0&limit=3"
-Try-Get "8) Movimentacao estoque v2" "/public-api/v2/movimentacao-estoque?offset=0&limit=3"
-Try-Get "9) Produto com codigo 2179B" "/public-api/v1/produtos?codigo.eq=2179B"
-Try-Get "10) Produto com codigo 1481" "/public-api/v1/produtos?codigo.eq=1481"
-Try-Get "11) Produtos com caminhoImagem preenchido" "/public-api/v1/produtos?caminhoImagem.gt=0&offset=0&limit=3"
+Write-Host "`n=== 1) Todas as Filiais (resumo) ===" -ForegroundColor Cyan
+try {
+    $filiais = Get-YodaJson "/public-api/v1/commons/filial?offset=0&limit=50"
+    foreach ($f in $filiais) {
+        Write-Host ("id={0} | codigo={1} | cnpj={2} | {3}" -f $f.id, $f.codigo, $f.cnpj, $f.razaosocial)
+    }
+} catch { Write-Host "ERRO filiais: $($_.Exception.Message)" -ForegroundColor Yellow }
+
+Write-Host "`n=== 2) Todos os Locais de Estoque (resumo) ===" -ForegroundColor Cyan
+try {
+    $locais = Get-YodaJson "/public-api/v1/commons/localestoque?offset=0&limit=50"
+    foreach ($l in $locais) {
+        Write-Host ("id={0} | idfilial={1} | codigo={2} | desc={3} | ecommerce={4} | inativo={5}" -f $l.id, $l.idfilial, $l.codigo, $l.descricao, $l.enviarsaldoestoqueecommerce, $l.inativo)
+    }
+} catch { Write-Host "ERRO locais: $($_.Exception.Message)" -ForegroundColor Yellow }
+
+Write-Host "`n=== 3) Produtos ativos de amostra e teste /v1/saldo-estoque ===" -ForegroundColor Cyan
+$codigosTeste = @("257609")
+try {
+    $prodsAtivos = Get-YodaJson "/public-api/v1/produtos?inativo.eq=0&offset=0&limit=3"
+    foreach ($p in $prodsAtivos) {
+        Write-Host ("Produto: codigo={0} | ref={1} | nome={2} | preco={3}" -f $p.codigo, $p.referencia, $p.nome, $p.preco)
+        if ($p.codigo -and ($codigosTeste -notcontains $p.codigo)) { $codigosTeste += "$($p.codigo)" }
+    }
+} catch { Write-Host "ERRO produtos ativos: $($_.Exception.Message)" -ForegroundColor Yellow }
+
+$codManual = Read-Host "`nDigite um codigo de produto que voce sabe ter saldo > 0 no Uniplus (ou pressione Enter para testar apenas os codigos de amostra)"
+if (-not [string]::IsNullOrWhiteSpace($codManual)) {
+    $codigosTeste = @($codManual.Trim()) + $codigosTeste
+}
+
+foreach ($cod in $codigosTeste) {
+    Try-Get "V1 saldo-estoque ?produto=$cod" "/public-api/v1/saldo-estoque?produto=$cod"
+    Try-Get "V1 saldo-estoque ?produto=$cod&filial=1" "/public-api/v1/saldo-estoque?produto=$cod&filial=1"
+    Try-Get "Commons saldoestoque ?produto=$cod" "/public-api/v1/commons/saldoestoque?idproduto=$cod"
+}
+
+Try-Get "4) Saldo v2 sem filtro" "/public-api/v2/saldo-estoque?offset=0&limit=5"
+Try-Get "5) V2 saldo-estoque com filial=1" "/public-api/v2/saldo-estoque?filial=1&offset=0&limit=5"
