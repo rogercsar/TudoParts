@@ -21,7 +21,7 @@ function uniplusGetConfig($db, $override = []) {
         'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : UNIPLUS_YODA_DEFAULT_AUTH,
         'conta' => defined('UNIPLUS_CONTA') ? UNIPLUS_CONTA : '',
         'chave_acesso' => defined('UNIPLUS_CHAVE_ACESSO') ? UNIPLUS_CHAVE_ACESSO : '',
-        'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '6',
+        'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '10',
         'sincronizar_estoque' => true,
         'sincronizar_precos' => true,
         'importar_novos_produtos' => true,
@@ -812,8 +812,8 @@ function uniplusEnviarPedidoDav($db, $cfg, $pedido) {
         $itensDav[] = $itemObj;
     }
 
-    $filialStr = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '6'));
-    if ($filialStr === '') $filialStr = '6';
+    $filialStr = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '10'));
+    if ($filialStr === '') $filialStr = '10';
 
     $obs = 'Pedido E-commerce TudoParts ' . ($pedido['dav'] ?? $pedido['id'] ?? '');
     if (!empty($pedido['observacao_nf'])) {
@@ -928,11 +928,11 @@ function uniplusLancarSaldoEstoque($db, $cfg, $saldoData) {
         return ['ok' => false, 'erro' => 'Informe o código do produto para atualizar o saldo de estoque no Uniplus.'];
     }
 
-    $filialStr = trim((string)($saldoData['filial'] ?? preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '6'))));
-    if ($filialStr === '') $filialStr = '6';
+    $filialStr = trim((string)($saldoData['filial'] ?? preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '10'))));
+    if ($filialStr === '') $filialStr = '10';
 
-    $localEstoque = trim((string)($saldoData['localEstoque'] ?? $saldoData['local_estoque'] ?? '11'));
-    if ($localEstoque === '') $localEstoque = '11';
+    $localEstoque = trim((string)($saldoData['localEstoque'] ?? $saldoData['local_estoque'] ?? '15'));
+    if ($localEstoque === '') $localEstoque = '15';
 
     $payload = [
         'filial' => $filialStr,
@@ -1124,7 +1124,7 @@ function uniplusProcessSyncPush($db, $payload) {
     $produtos = is_array($payload['produtos'] ?? null) ? $payload['produtos'] : [];
     $saldosMap = is_array($payload['saldos'] ?? null) ? $payload['saldos'] : [];
     $gruposMap = is_array($payload['grupos'] ?? null) ? $payload['grupos'] : [];
-    $filialConfigLimpa = preg_replace('/\D/', '', (string)($payload['filial_id'] ?? $cfg['filial_id'] ?? '6'));
+    $filialConfigLimpa = preg_replace('/\D/', '', (string)($payload['filial_id'] ?? $cfg['filial_id'] ?? '10'));
     $inicio = !empty($payload['inicio']);
     $finalizar = !empty($payload['finalizar']);
     $completo = !empty($payload['completo']);

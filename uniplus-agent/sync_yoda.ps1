@@ -10,7 +10,7 @@ param(
     [string]$YodaAuth         = "dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50",
     [string]$LojaApiUrl       = "https://tudopartsecia.com.br/api/v1",
     [string]$SyncToken        = "tp_uniplus_sync_2026",
-    [string]$FilialId         = "6",
+    [string]$FilialId         = "10",
     [int]$TamanhoLote         = 50,
     [int]$MaxPages            = 1000,
     [bool]$EnviarPedidosDav   = $false
