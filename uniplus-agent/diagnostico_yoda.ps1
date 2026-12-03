@@ -23,7 +23,7 @@ function Try-Get {
         $resp = Invoke-WebRequest -Uri "$Yoda$Path" -Headers $hdr -UseBasicParsing -TimeoutSec 20
         $bytes = $resp.RawContentStream.ToArray()
         $txt = [System.Text.Encoding]::UTF8.GetString($bytes)
-        if ($txt.Length -gt 800) { $txt = $txt.Substring(0, 800) + "... [truncado]" }
+        if ($txt.Length -gt 1200) { $txt = $txt.Substring(0, 1200) + "... [truncado]" }
         Write-Host $txt
     } catch {
         Write-Host "ERRO: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -36,41 +36,14 @@ function Try-Get {
     }
 }
 
-Try-Get "1) Filiais" "/public-api/v1/commons/filial?offset=0&limit=10"
-Try-Get "2) Locais de Estoque" "/public-api/v1/commons/localestoque?offset=0&limit=10"
-Try-Get "3) Saldo v2 sem filtro" "/public-api/v2/saldo-estoque?offset=0&limit=5"
-Try-Get "4) Saldo v2 com filial=1" "/public-api/v2/saldo-estoque?filial=1&offset=0&limit=5"
-Try-Get "5) Saldo v2 com filial.eq=1" "/public-api/v2/saldo-estoque?filial.eq=1&offset=0&limit=5"
-Try-Get "6) Saldo v2 por produto.eq=257609" "/public-api/v2/saldo-estoque?produto.eq=257609"
-Try-Get "7) Saldo variacao prod=257609" "/public-api/v2/saldo-estoque/variacao?produto=257609&filial=1"
-Try-Get "8) Produtos com enviaECommerce=1" "/public-api/v1/produtos?enviaECommerce.eq=1&offset=0&limit=3"
-
-Write-Host "`n=== 9) Buscando produtos com preco > 0 e/ou imagem nas primeiras 500 pecas ===" -ForegroundColor Cyan
-$comImagem = 0
-$comPreco = 0
-$comEcommerce = 0
-$amostraImg = $null
-$amostraPreco = $null
-for ($pg = 0; $pg -lt 5; $pg++) {
-    $prods = Invoke-RestMethod -Uri "$Yoda/public-api/v1/produtos?offset=$pg&limit=100" -Headers $hdr -TimeoutSec 20
-    foreach ($p in @($prods)) {
-        if ([double]($p.preco) -gt 0) {
-            $comPreco++
-            if (-not $amostraPreco) { $amostraPreco = $p }
-        }
-        if ($p.enviaECommerce -eq 1) { $comEcommerce++ }
-        if (($p.caminhoImagem -and $p.caminhoImagem.Trim() -ne "") -or ($p.imagens -and @($p.imagens).Count -gt 0)) {
-            $comImagem++
-            if (-not $amostraImg) { $amostraImg = $p }
-        }
-    }
-}
-Write-Host "Nos 500 primeiros produtos: comPreco=$comPreco | comEnviaECommerce=$comEcommerce | comImagem=$comImagem"
-if ($amostraImg) {
-    Write-Host "Amostra COM imagem: codigo=$($amostraImg.codigo) nome=$($amostraImg.nome) caminhoImagem=$($amostraImg.caminhoImagem) imagens=$($amostraImg.imagens | ConvertTo-Json -Compress)"
-}
-if ($amostraPreco) {
-    Write-Host "Amostra COM preco: codigo=$($amostraPreco.codigo) nome=$($amostraPreco.nome) preco=$($amostraPreco.preco) precos=$($amostraPreco.precos | ConvertTo-Json -Compress)"
-    Try-Get "10) Saldo v2 da amostra com preco ($($amostraPreco.codigo))" "/public-api/v2/saldo-estoque?produto.eq=$($amostraPreco.codigo)"
-    Try-Get "11) Saldo variacao da amostra ($($amostraPreco.codigo))" "/public-api/v2/saldo-estoque/variacao?produto=$($amostraPreco.codigo)"
-}
+Try-Get "1) Todas as Filiais" "/public-api/v1/commons/filial?offset=0&limit=50"
+Try-Get "2) Todos os Locais de Estoque" "/public-api/v1/commons/localestoque?offset=0&limit=50"
+Try-Get "3) Saldo v2 com saldo.gt=0" "/public-api/v2/saldo-estoque?saldo.gt=0&offset=0&limit=5"
+Try-Get "4) Saldo v2 com localEstoque=1" "/public-api/v2/saldo-estoque?filial=1&localEstoque=1&offset=0&limit=5"
+Try-Get "5) Commons saldoestoque" "/public-api/v1/commons/saldoestoque?offset=0&limit=3"
+Try-Get "6) Commons complementoprodutofilial" "/public-api/v1/commons/complementoprodutofilial?offset=0&limit=3"
+Try-Get "7) V1 saldo-estoque" "/public-api/v1/saldo-estoque?offset=0&limit=3"
+Try-Get "8) Movimentacao estoque v2" "/public-api/v2/movimentacao-estoque?offset=0&limit=3"
+Try-Get "9) Produto com codigo 2179B" "/public-api/v1/produtos?codigo.eq=2179B"
+Try-Get "10) Produto com codigo 1481" "/public-api/v1/produtos?codigo.eq=1481"
+Try-Get "11) Produtos com caminhoImagem preenchido" "/public-api/v1/produtos?caminhoImagem.gt=0&offset=0&limit=3"
