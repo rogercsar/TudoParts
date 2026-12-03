@@ -56,6 +56,7 @@ function getDb()
         ]);
         return $pdo;
     } catch (PDOException $e) {
+        $GLOBALS['DB_LAST_ERROR'] = $e->getMessage();
         error_log("Erro de Conexão MySQL Locaweb: " . $e->getMessage());
         return null;
     }
@@ -181,7 +182,8 @@ if ($route === 'status' || $route === 'db-status') {
         echo json_encode([
             'ok' => true,
             'banco' => 'Supabase / Remoto',
-            'conectado' => true,
+            'conectado' => false,
+            'mysql_erro' => $GLOBALS['DB_LAST_ERROR'] ?? null,
             'aviso' => 'Para ativar o MySQL local da Locaweb, configure as credenciais em api/config.php'
         ]);
         exit;
@@ -241,25 +243,34 @@ function cotarCarvalimaSSW($dados)
     $cnpjPagador = defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '64343943000108';
     $cepOrigem = defined('CARVALIMA_CEP_ORIGEM') ? intval(preg_replace('/\D/', '', CARVALIMA_CEP_ORIGEM)) : 78132500;
 
-    // Carrega credenciais customizadas salvas no Painel Admin (MySQL config.frete) se existirem
+    // Carrega credenciais customizadas salvas no Painel Admin (MySQL config.frete ou config_store.json)
+    $freteCfg = null;
     if ($db) {
         try {
             $stmtF = $db->query("SELECT dados FROM config WHERE id = 'config_principal' LIMIT 1");
             $rowF = $stmtF->fetch();
             if ($rowF && !empty($rowF['dados'])) {
                 $cfgAll = json_decode($rowF['dados'], true);
-                $freteCfg = $cfgAll['frete'] ?? null;
-                if (is_array($freteCfg)) {
-                    if (!empty($freteCfg['carvalima_dominio'])) $dominio = trim($freteCfg['carvalima_dominio']);
-                    if (!empty($freteCfg['carvalima_login'])) $login = trim($freteCfg['carvalima_login']);
-                    if (!empty($freteCfg['carvalima_senha'])) $senha = trim($freteCfg['carvalima_senha']);
-                    if (!empty($freteCfg['carvalima_cnpj_pagador'])) $cnpjPagador = preg_replace('/\D/', '', $freteCfg['carvalima_cnpj_pagador']);
-                    if (!empty($freteCfg['cep_origem'])) $cepOrigem = intval(preg_replace('/\D/', '', $freteCfg['cep_origem']));
+                if (is_array($cfgAll['frete'] ?? null)) {
+                    $freteCfg = $cfgAll['frete'];
                 }
             }
         } catch (Exception $e) {
             error_log('Carvalima config load: ' . $e->getMessage());
         }
+    }
+    if (!$freteCfg && file_exists(__DIR__ . '/config_store.json')) {
+        $cfgFile = json_decode(@file_get_contents(__DIR__ . '/config_store.json'), true);
+        if (is_array($cfgFile['frete'] ?? null)) {
+            $freteCfg = $cfgFile['frete'];
+        }
+    }
+    if (is_array($freteCfg)) {
+        if (!empty($freteCfg['carvalima_dominio'])) $dominio = trim($freteCfg['carvalima_dominio']);
+        if (!empty($freteCfg['carvalima_login'])) $login = trim($freteCfg['carvalima_login']);
+        if (!empty($freteCfg['carvalima_senha'])) $senha = trim($freteCfg['carvalima_senha']);
+        if (!empty($freteCfg['carvalima_cnpj_pagador'])) $cnpjPagador = preg_replace('/\D/', '', $freteCfg['carvalima_cnpj_pagador']);
+        if (!empty($freteCfg['cep_origem'])) $cepOrigem = intval(preg_replace('/\D/', '', $freteCfg['cep_origem']));
     }
 
     if (!empty($dados['dominio']))
@@ -1248,9 +1259,13 @@ if ($route === 'config') {
             'provedor' => 'carvalima',
             'ambiente' => 'producao',
             'token_api' => '',
-            'cep_origem' => '78132-500',
+            'cep_origem' => defined('CARVALIMA_CEP_ORIGEM') ? CARVALIMA_CEP_ORIGEM : '78132-500',
             'prazo_adicional_dias' => 0,
             'margem_adicional_pct' => 0,
+            'carvalima_dominio' => defined('CARVALIMA_DOMINIO') ? CARVALIMA_DOMINIO : 'OTC',
+            'carvalima_login' => defined('CARVALIMA_LOGIN') ? CARVALIMA_LOGIN : 'temtudo',
+            'carvalima_senha' => defined('CARVALIMA_SENHA') ? CARVALIMA_SENHA : '158',
+            'carvalima_cnpj_pagador' => defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '64.343.943/0001-08',
             'modalidades' => [
                 'carvalima' => true,
                 'combinar_frete' => true,
@@ -1290,25 +1305,79 @@ if ($route === 'config') {
         ]
     ];
 
+    $configStoreFile = __DIR__ . '/config_store.json';
+
     if ($method === 'GET') {
+        $saved = null;
         if ($db) {
-            $stmt = $db->query("SELECT dados FROM config WHERE id = 'config_principal' LIMIT 1");
-            $row = $stmt->fetch();
-            if ($row && !empty($row['dados'])) {
-                $saved = json_decode($row['dados'], true);
-                if (is_array($saved)) {
-                    $configPadrao = array_merge($configPadrao, $saved);
+            try {
+                $stmt = $db->query("SELECT dados FROM config WHERE id = 'config_principal' LIMIT 1");
+                $row = $stmt->fetch();
+                if ($row && !empty($row['dados'])) {
+                    $decoded = json_decode($row['dados'], true);
+                    if (is_array($decoded)) {
+                        $saved = $decoded;
+                    }
+                }
+            } catch (Exception $e) {
+                error_log('Erro GET config MySQL: ' . $e->getMessage());
+            }
+        }
+        if (!$saved && file_exists($configStoreFile)) {
+            $decodedFile = json_decode(@file_get_contents($configStoreFile), true);
+            if (is_array($decodedFile)) {
+                $saved = $decodedFile;
+            }
+        }
+        if (is_array($saved)) {
+            foreach (['frete', 'pagamento', 'oniplus'] as $subKey) {
+                if (isset($saved[$subKey]) && is_array($saved[$subKey]) && isset($configPadrao[$subKey])) {
+                    $saved[$subKey] = array_merge($configPadrao[$subKey], $saved[$subKey]);
                 }
             }
+            $configPadrao = array_merge($configPadrao, $saved);
         }
         echo json_encode(['ok' => true, 'config' => $configPadrao]);
         exit;
-    } elseif ($method === 'PUT') {
-        if ($db) {
-            $stmt = $db->prepare("INSERT INTO config (id, dados) VALUES ('config_principal', ?) ON DUPLICATE KEY UPDATE dados = VALUES(dados)");
-            $stmt->execute([json_encode($body)]);
+    } elseif ($method === 'PUT' || $method === 'POST') {
+        if (!is_array($body) || empty($body)) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'erro' => 'Corpo da configuração vazio ou inválido.']);
+            exit;
         }
-        echo json_encode(['ok' => true, 'config' => $body, 'mensagem' => 'Configurações salvas com sucesso!']);
+
+        $savedDb = false;
+        $dbErr = null;
+        if ($db) {
+            try {
+                $db->exec("CREATE TABLE IF NOT EXISTS config (id VARCHAR(50) NOT NULL PRIMARY KEY, dados LONGTEXT NOT NULL, atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                $stmt = $db->prepare("INSERT INTO config (id, dados) VALUES ('config_principal', ?) ON DUPLICATE KEY UPDATE dados = VALUES(dados)");
+                $stmt->execute([json_encode($body, JSON_UNESCAPED_UNICODE)]);
+                $savedDb = true;
+            } catch (Exception $e) {
+                $dbErr = $e->getMessage();
+                error_log('Erro PUT/POST config MySQL: ' . $dbErr);
+            }
+        }
+
+        // Também grava espelho local em JSON para garantir persistência imediata mesmo se houver oscilação no MySQL
+        $savedFile = (@file_put_contents($configStoreFile, json_encode($body, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)) !== false);
+
+        if (!$savedDb && !$savedFile) {
+            http_response_code(500);
+            echo json_encode([
+                'ok' => false,
+                'erro' => 'Não foi possível salvar as configurações no servidor.' . ($dbErr ? " ($dbErr)" : '')
+            ]);
+            exit;
+        }
+
+        echo json_encode([
+            'ok' => true,
+            'config' => $body,
+            'persistido_mysql' => $savedDb,
+            'mensagem' => 'Configurações salvas com sucesso!'
+        ]);
         exit;
     }
 }

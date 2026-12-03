@@ -490,7 +490,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
   const handleSaveConfig = async () => {
     if (!config) return;
     try {
-      await api.updateConfig(config);
+      const res = await api.updateConfig(config);
+      if (res?.config) {
+        setConfig({
+          ...res.config,
+          oniplus: {
+            ...defaultUniplusConfig,
+            ...(res.config.oniplus || {}),
+          },
+        });
+      }
       onToast('Configurações e integrações de API salvas!');
     } catch (err: any) {
       await showAlert({

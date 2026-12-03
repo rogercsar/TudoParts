@@ -33,7 +33,7 @@ export const api = {
   getConfig: () => request<{ ok: boolean; config: AppConfig }>('/config'),
   updateConfig: (config: Partial<AppConfig>) =>
     request<{ ok: boolean; config: AppConfig; mensagem: string }>('/config', {
-      method: 'PUT',
+      method: 'POST',
       body: JSON.stringify(config),
     }),
   getStats: () => request<{ ok: boolean; stats: any }>('/stats'),
