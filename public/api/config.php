@@ -48,7 +48,7 @@ define('UNIPLUS_ENDPOINT', 'https://192.168.15.210:8443'); // Servidor Yoda loca
 define('UNIPLUS_AUTH_CODE', 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50'); // Chave fixa oficial do Uniplus Desktop (Yoda)
 define('UNIPLUS_CONTA', '');       // Usado apenas no Uniplus Web (client_id)
 define('UNIPLUS_CHAVE_ACESSO', '');// Usado apenas no Uniplus Web (client_secret)
-define('UNIPLUS_FILIAL_ID', '1');  // Código numérico da Filial no Uniplus
+define('UNIPLUS_FILIAL_ID', '6');  // Código numérico da Filial no Uniplus (6 = TEM TUDO AGRO FERRAGENS LTDA)
 define('UNIPLUS_CRON_TOKEN', 'tp_uniplus_sync_2026'); // Token de segurança para rodar api/cron_uniplus.php via URL agendada
 
 

@@ -10,7 +10,7 @@ param(
     [string]$YodaAuth         = "dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50",
     [string]$LojaApiUrl       = "https://tudopartsecia.com.br/api/v1",
     [string]$SyncToken        = "tp_uniplus_sync_2026",
-    [string]$FilialId         = "1",
+    [string]$FilialId         = "6",
     [int]$TamanhoLote         = 50,
     [int]$MaxPages            = 1000,
     [bool]$EnviarPedidosDav   = $false
@@ -88,9 +88,9 @@ function Invoke-YodaApi {
         if ($null -ne $BodyObj -and ($Method -eq "POST" -or $Method -eq "PUT")) {
             $jsonStr = $BodyObj | ConvertTo-Json -Depth 12 -Compress
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($jsonStr)
-            $resp = Invoke-WebRequest -Uri $url -Method $Method -Headers $headers -ContentType "application/json; charset=utf-8" -Body $bytes -UseBasicParsing -TimeoutSec 30
+            $resp = Invoke-WebRequest -Uri $url -Method $Method -Headers $headers -ContentType "application/json; charset=utf-8" -Body $bytes -UseBasicParsing -TimeoutSec 60
         } else {
-            $resp = Invoke-WebRequest -Uri $url -Method $Method -Headers $headers -ContentType "application/json" -UseBasicParsing -TimeoutSec 30
+            $resp = Invoke-WebRequest -Uri $url -Method $Method -Headers $headers -ContentType "application/json" -UseBasicParsing -TimeoutSec 120
         }
         $rawBytes = $resp.RawContentStream.ToArray()
         if ($rawBytes -and $rawBytes.Length -gt 0) {
@@ -155,6 +155,10 @@ function Get-YodaPaginated {
             Write-Log "  ... $Endpoint -> pagina $page ($($all.Count) registros lidos ate agora)"
         }
         if ($items.Count -lt $Limit) { break }
+        if ($items.Count -gt $Limit) {
+            Write-Log "  ... $Endpoint retornou $($items.Count) registros de uma vez (acima do limit=$Limit); encerrando paginacao."
+            break
+        }
     }
     return ,$all.ToArray()
 }
@@ -329,9 +333,22 @@ function Send-LoteComRetry {
 # ==============================================================================
 # EXECUÇÃO PRINCIPAL
 # ==============================================================================
+$LockFile = Join-Path $LogDir "sync.lock"
+if (Test-Path $LockFile) {
+    try {
+        $oldPid = [int]((Get-Content $LockFile -Raw).Trim())
+        $proc = Get-Process -Id $oldPid -ErrorAction SilentlyContinue
+        if ($proc -and $proc.ProcessName -match "powershell|pwsh") {
+            Write-Log "Outra sincronizacao ja esta em andamento (PID $oldPid). Ignorando execucao simultanea." "WARN"
+            exit 0
+        }
+    } catch {}
+}
+Set-Content -Path $LockFile -Value $PID -Encoding ASCII
+
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 Write-Log "=================================================================="
-Write-Log "Iniciando sincronizacao TudoParts <-> Uniplus Yoda ($YodaUrl)"
+Write-Log "Iniciando sincronizacao TudoParts <-> Uniplus Yoda ($YodaUrl | Filial $FilialId)"
 
 try {
     # 1. Autenticar no Yoda
@@ -352,17 +369,23 @@ try {
     }
 
     # 3. Carregar saldos de estoque (/public-api/v2/saldo-estoque)
-    Write-Log "Consultando saldos de estoque no Yoda (/public-api/v2/saldo-estoque)..."
+    Write-Log "Consultando saldos de estoque no Yoda (/public-api/v2/saldo-estoque | Filial $FilialId)..."
     $saldosRaw = @()
     try {
-        $saldosRaw = Get-YodaPaginated -Endpoint "/public-api/v2/saldo-estoque" -Limit 100 -MaxPaginas $MaxPages -StartOffset 0
+        if ($FilialId -ne "") {
+            $saldosRaw = Get-YodaPaginated -Endpoint "/public-api/v2/saldo-estoque?currenttimemillis=1&filial=$FilialId" -Limit 100 -MaxPaginas $MaxPages -StartOffset 0
+        }
         if ($saldosRaw.Count -eq 0) {
-            Write-Log "  Tentando /public-api/v2/saldo-estoque com offset=1..." "WARN"
-            $saldosRaw = Get-YodaPaginated -Endpoint "/public-api/v2/saldo-estoque" -Limit 100 -MaxPaginas $MaxPages -StartOffset 1
+            Write-Log "  Tentando /public-api/v2/saldo-estoque?currenttimemillis=1 (todas as filiais)..." "WARN"
+            $saldosRaw = Get-YodaPaginated -Endpoint "/public-api/v2/saldo-estoque?currenttimemillis=1" -Limit 100 -MaxPaginas $MaxPages -StartOffset 0
         }
         if ($saldosRaw.Count -eq 0 -and $FilialId -ne "") {
-            Write-Log "  Tentando /public-api/v2/saldo-estoque com filial.eq=$FilialId..." "WARN"
-            $saldosRaw = Get-YodaPaginated -Endpoint "/public-api/v2/saldo-estoque?filial.eq=$FilialId" -Limit 100 -MaxPaginas $MaxPages -StartOffset 0
+            Write-Log "  Tentando /public-api/v2/saldo-estoque?filial=$FilialId..." "WARN"
+            $saldosRaw = Get-YodaPaginated -Endpoint "/public-api/v2/saldo-estoque?filial=$FilialId" -Limit 100 -MaxPaginas $MaxPages -StartOffset 0
+        }
+        if ($saldosRaw.Count -eq 0) {
+            Write-Log "  Tentando /public-api/v2/saldo-estoque sem filtro..." "WARN"
+            $saldosRaw = Get-YodaPaginated -Endpoint "/public-api/v2/saldo-estoque" -Limit 100 -MaxPaginas $MaxPages -StartOffset 0
         }
     } catch {
         Write-Log "Aviso ao consultar /public-api/v2/saldo-estoque: $($_.Exception.Message)" "WARN"
@@ -386,7 +409,8 @@ try {
         if (-not $saldosMap.ContainsKey($codP)) { $saldosMap[$codP] = 0.0 }
         $saldosMap[$codP] += $qtd
     }
-    Write-Log "Saldos de estoque lidos: $($saldosMap.Count) produtos (registros brutos: $($saldosRaw.Count))."
+    $comSaldoPositivo = @($saldosMap.Values | Where-Object { $_ -gt 0 }).Count
+    Write-Log "Saldos de estoque lidos: $($saldosMap.Count) produtos (com saldo > 0: $comSaldoPositivo | registros brutos: $($saldosRaw.Count))."
     if ($saldosRaw.Count -gt 0 -and $saldosMap.Count -eq 0) {
         $sampleSaldo = ($saldosRaw[0] | ConvertTo-Json -Depth 4 -Compress)
         Write-Log "Amostra bruta de saldo-estoque: $sampleSaldo" "WARN"
@@ -513,4 +537,6 @@ try {
 } catch {
     Write-Log "FALHA NA SINCRONIZACAO: $($_.Exception.Message)" "ERROR"
     exit 1
+} finally {
+    Remove-Item -Path $LockFile -Force -ErrorAction SilentlyContinue
 }

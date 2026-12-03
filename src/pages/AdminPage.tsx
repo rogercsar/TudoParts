@@ -388,7 +388,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
     api_key: YODA_FIXED_AUTH,
     conta: '',
     chave_acesso: '',
-    filial_id: '1',
+    filial_id: '6',
     sincronizar_estoque: true,
     sincronizar_precos: true,
     importar_novos_produtos: true,
@@ -2593,14 +2593,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                           <label className="block text-xs font-bold text-slate-700 mb-1">Código da Filial no Uniplus</label>
                           <input
                             type="text"
-                            value={config.oniplus?.filial_id || '1'}
+                            value={config.oniplus?.filial_id || '6'}
                             onChange={(e) =>
                               setConfig({
                                 ...config,
                                 oniplus: { ...defaultUniplusConfig, ...(config.oniplus || {}), filial_id: e.target.value }
                               })
                             }
-                            placeholder="1"
+                            placeholder="6"
                             className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono outline-none focus:border-[#d4af37] focus:bg-white"
                           />
                         </div>

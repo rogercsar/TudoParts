@@ -21,7 +21,7 @@ function uniplusGetConfig($db, $override = []) {
         'api_key' => defined('UNIPLUS_AUTH_CODE') ? UNIPLUS_AUTH_CODE : UNIPLUS_YODA_DEFAULT_AUTH,
         'conta' => defined('UNIPLUS_CONTA') ? UNIPLUS_CONTA : '',
         'chave_acesso' => defined('UNIPLUS_CHAVE_ACESSO') ? UNIPLUS_CHAVE_ACESSO : '',
-        'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '1',
+        'filial_id' => defined('UNIPLUS_FILIAL_ID') ? UNIPLUS_FILIAL_ID : '6',
         'sincronizar_estoque' => true,
         'sincronizar_precos' => true,
         'importar_novos_produtos' => true,
@@ -463,15 +463,14 @@ function uniplusSyncCatalog($db, $cfg, $options = []) {
     $saldosLidos = 0;
     if ($syncEstoque) {
         $filialFiltro = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? ''));
-        $estoqueParams = [];
+        $estoqueParams = ['currenttimemillis' => 1];
         if (!empty($filialFiltro)) {
-            $estoqueParams['filial.eq'] = $filialFiltro;
+            $estoqueParams['filial'] = $filialFiltro;
         }
 
         $saldoRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v2/saldo-estoque', $estoqueParams, 100, $maxPages, 0);
-        // Se o filtro por filial retornar 422 (SaldoEstoqueResponse expõe produto/saldo/saldoPrevisto), consulta sem filtro de filial
-        if (!$saldoRes['ok'] && ($saldoRes['http_code'] ?? 0) === 422 && !empty($estoqueParams)) {
-            $saldoRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v2/saldo-estoque', [], 100, $maxPages, 0);
+        if ((!$saldoRes['ok'] || empty($saldoRes['items'])) && !empty($filialFiltro)) {
+            $saldoRes = uniplusFetchAllPaginated($db, $cfg, '/public-api/v2/saldo-estoque', ['currenttimemillis' => 1], 100, $maxPages, 0);
         }
 
         if ($saldoRes['ok']) {
@@ -813,8 +812,8 @@ function uniplusEnviarPedidoDav($db, $cfg, $pedido) {
         $itensDav[] = $itemObj;
     }
 
-    $filialStr = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '1'));
-    if ($filialStr === '') $filialStr = '1';
+    $filialStr = preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '6'));
+    if ($filialStr === '') $filialStr = '6';
 
     $obs = 'Pedido E-commerce TudoParts ' . ($pedido['dav'] ?? $pedido['id'] ?? '');
     if (!empty($pedido['observacao_nf'])) {
@@ -929,11 +928,11 @@ function uniplusLancarSaldoEstoque($db, $cfg, $saldoData) {
         return ['ok' => false, 'erro' => 'Informe o código do produto para atualizar o saldo de estoque no Uniplus.'];
     }
 
-    $filialStr = trim((string)($saldoData['filial'] ?? preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '1'))));
-    if ($filialStr === '') $filialStr = '1';
+    $filialStr = trim((string)($saldoData['filial'] ?? preg_replace('/\D/', '', (string)($cfg['filial_id'] ?? '6'))));
+    if ($filialStr === '') $filialStr = '6';
 
-    $localEstoque = trim((string)($saldoData['localEstoque'] ?? $saldoData['local_estoque'] ?? '1'));
-    if ($localEstoque === '') $localEstoque = '1';
+    $localEstoque = trim((string)($saldoData['localEstoque'] ?? $saldoData['local_estoque'] ?? '11'));
+    if ($localEstoque === '') $localEstoque = '11';
 
     $payload = [
         'filial' => $filialStr,
@@ -1125,7 +1124,7 @@ function uniplusProcessSyncPush($db, $payload) {
     $produtos = is_array($payload['produtos'] ?? null) ? $payload['produtos'] : [];
     $saldosMap = is_array($payload['saldos'] ?? null) ? $payload['saldos'] : [];
     $gruposMap = is_array($payload['grupos'] ?? null) ? $payload['grupos'] : [];
-    $filialConfigLimpa = preg_replace('/\D/', '', (string)($payload['filial_id'] ?? $cfg['filial_id'] ?? '1'));
+    $filialConfigLimpa = preg_replace('/\D/', '', (string)($payload['filial_id'] ?? $cfg['filial_id'] ?? '6'));
     $inicio = !empty($payload['inicio']);
     $finalizar = !empty($payload['finalizar']);
     $completo = !empty($payload['completo']);
