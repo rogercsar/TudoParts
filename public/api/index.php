@@ -240,7 +240,7 @@ function cotarCarvalimaSSW($dados)
     $dominio = defined('CARVALIMA_DOMINIO') ? CARVALIMA_DOMINIO : 'OTC';
     $login = defined('CARVALIMA_LOGIN') ? CARVALIMA_LOGIN : 'temtudo';
     $senha = defined('CARVALIMA_SENHA') ? CARVALIMA_SENHA : '158';
-    $cnpjPagador = defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '64343943000108';
+    $cnpjPagador = defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '47883337000158';
     $cepOrigem = defined('CARVALIMA_CEP_ORIGEM') ? intval(preg_replace('/\D/', '', CARVALIMA_CEP_ORIGEM)) : 78132500;
 
     // Carrega credenciais customizadas salvas no Painel Admin (MySQL config.frete ou config_store.json)
@@ -1265,7 +1265,7 @@ if ($route === 'config') {
             'carvalima_dominio' => defined('CARVALIMA_DOMINIO') ? CARVALIMA_DOMINIO : 'OTC',
             'carvalima_login' => defined('CARVALIMA_LOGIN') ? CARVALIMA_LOGIN : 'temtudo',
             'carvalima_senha' => defined('CARVALIMA_SENHA') ? CARVALIMA_SENHA : '158',
-            'carvalima_cnpj_pagador' => defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '64.343.943/0001-08',
+            'carvalima_cnpj_pagador' => defined('CARVALIMA_CNPJ_PAGADOR') ? CARVALIMA_CNPJ_PAGADOR : '47.883.337/0001-58',
             'modalidades' => [
                 'carvalima' => true,
                 'combinar_frete' => true,

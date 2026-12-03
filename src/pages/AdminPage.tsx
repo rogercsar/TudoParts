@@ -521,7 +521,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
         dominio: config?.frete?.carvalima_dominio || 'OTC',
         login: config?.frete?.carvalima_login || 'temtudo',
         senha: config?.frete?.carvalima_senha || '158',
-        cnpj_pagador: config?.frete?.carvalima_cnpj_pagador || '64.343.943/0001-08',
+        cnpj_pagador: config?.frete?.carvalima_cnpj_pagador || '47.883.337/0001-58',
       });
       if (res.ok) {
         setTestFreightResult(`✓ ${res.mensagem}`);
@@ -2317,7 +2317,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToStore, onToast, on
                               <label className="text-[11px] font-bold text-slate-600 block mb-1">CNPJ Pagador da Tabela (OPC 426)</label>
                               <input
                                 type="text"
-                                value={config.frete.carvalima_cnpj_pagador ?? '64.343.943/0001-08'}
+                                value={config.frete.carvalima_cnpj_pagador ?? '47.883.337/0001-58'}
                                 onChange={(e) =>
                                   setConfig({ ...config, frete: { ...config.frete, carvalima_cnpj_pagador: e.target.value } })
                                 }
