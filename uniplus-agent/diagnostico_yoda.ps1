@@ -85,9 +85,14 @@ foreach ($cod in ($codigosTeste | Select-Object -First 2)) {
     foreach ($loc in @("11", "12", "15")) {
         Try-Get "V1 saldo-estoque (?produto=$cod&localEstoque=$loc)" "/public-api/v1/saldo-estoque?produto=$cod&localEstoque=$loc"
     }
+    Try-Get "V2 saldo-estoque (?produto=$cod)" "/public-api/v2/saldo-estoque?produto=$cod"
+    Try-Get "V2 saldo-estoque (?produto=$cod&filial=6)" "/public-api/v2/saldo-estoque?produto=$cod&filial=6"
+    Try-Get "V2 saldo-estoque (?produto=$cod&filial=10)" "/public-api/v2/saldo-estoque?produto=$cod&filial=10"
 }
 
 Try-Get "4) Saldo v2 sem filtro" "/public-api/v2/saldo-estoque?offset=0&limit=5"
-Try-Get "5) V2 saldo-estoque filial=6" "/public-api/v2/saldo-estoque?filial=6&offset=0&limit=5"
-Try-Get "6) V2 saldo-estoque filial=10" "/public-api/v2/saldo-estoque?filial=10&offset=0&limit=5"
-Try-Get "7) V2 saldo-estoque localEstoque=15" "/public-api/v2/saldo-estoque?localEstoque=15&offset=0&limit=5"
+Try-Get "5) V2 saldo-estoque currenttimemillis=1" "/public-api/v2/saldo-estoque?currenttimemillis=1&offset=0&limit=5"
+Try-Get "6) V2 saldo-estoque alteradoEmMaiorOuIgual=1" "/public-api/v2/saldo-estoque?alteradoEmMaiorOuIgual=1&offset=0&limit=5"
+Try-Get "7) V2 saldo-estoque filial=6" "/public-api/v2/saldo-estoque?filial=6&offset=0&limit=5"
+Try-Get "8) V2 saldo-estoque filial=10" "/public-api/v2/saldo-estoque?filial=10&offset=0&limit=5"
+Try-Get "9) V2 saldo-estoque localEstoque=15" "/public-api/v2/saldo-estoque?localEstoque=15&offset=0&limit=5"
