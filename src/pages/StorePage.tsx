@@ -19,24 +19,7 @@ interface StorePageProps {
   onToast: (msg: string) => void;
 }
 
-// Lista oficial com as 13 categorias do portal e contagens
-const DEFAULT_GROUPS: CategoryGroup[] = [
-  { grupo: 'MOTOR', com_saldo: 475 },
-  { grupo: 'PECAS DIVERSAS', com_saldo: 392 },
-  { grupo: 'TRANSMISSAO / CONVERSOR', com_saldo: 221 },
-  { grupo: 'CHASSI', com_saldo: 194 },
-  { grupo: 'EIXO', com_saldo: 140 },
-  { grupo: 'SISTEMA HIDRAULICO', com_saldo: 113 },
-  { grupo: 'SISTEMA ELETRICO', com_saldo: 102 },
-  { grupo: 'CABINE E LATARIA', com_saldo: 68 },
-  { grupo: 'FPS', com_saldo: 50 },
-  { grupo: 'FILTRO DE AR', com_saldo: 46 },
-  { grupo: 'SISTEMA DE ARREFECIMENTO', com_saldo: 31 },
-  { grupo: 'FILTRO DE OLEO', com_saldo: 25 },
-  { grupo: 'PNEUS', com_saldo: 5 },
-];
-
-// Ícones exatos por categoria em SVG conforme estrutura de referência
+// Ícones automáticos por palavra-chave da categoria sincronizada do ERP Uniplus
 const renderCategoryIcon = (grupo?: string) => {
   if (!grupo || typeof grupo !== 'string') {
     return (
@@ -143,7 +126,7 @@ export const StorePage: React.FC<StorePageProps> = ({
 }) => {
   const { leadName } = useLead();
   const [products, setProducts] = useState<Product[]>([]);
-  const [groups, setGroups] = useState<CategoryGroup[]>(DEFAULT_GROUPS);
+  const [groups, setGroups] = useState<CategoryGroup[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Paginação (20 em 20 por página)
@@ -216,26 +199,16 @@ export const StorePage: React.FC<StorePageProps> = ({
   useEffect(() => {
     api.getCategoryGroups()
       .then((d) => {
-        if (d.grupos && d.grupos.length > 0) {
-          const map = new Map<string, number>();
-          DEFAULT_GROUPS.forEach(g => map.set(g.grupo, g.com_saldo));
-          d.grupos.forEach((g: any) => {
-            const nomeGrupo = String(g.grupo || g.nome || '').trim();
-            if (nomeGrupo) {
-              map.set(nomeGrupo, Number(g.com_saldo ?? g.qtd ?? 0));
-            }
-          });
-
-          const merged: CategoryGroup[] = Array.from(map.entries())
-            .filter(([grupo]) => Boolean(grupo))
-            .map(([grupo, com_saldo]) => ({
-              grupo,
-              com_saldo
-            }));
-          setGroups(merged);
-        }
+        const raw = Array.isArray(d.grupos) ? d.grupos : [];
+        const reais: CategoryGroup[] = raw
+          .map((g: any) => ({
+            grupo: String(g.grupo || g.nome || '').trim(),
+            com_saldo: Number(g.com_saldo ?? g.qtd ?? 0),
+          }))
+          .filter((g) => Boolean(g.grupo));
+        setGroups(reais);
       })
-      .catch(() => { });
+      .catch(() => setGroups([]));
   }, []);
 
   const getPageTitle = () => {
@@ -278,47 +251,51 @@ export const StorePage: React.FC<StorePageProps> = ({
           {/* 2. ATALHOS RÁPIDOS */}
           <QuickShortcuts onNavigate={onNavigate} />
 
-          {/* 3. SEÇÃO CATEGORIAS */}
-          <div className="secao flex items-center justify-between mb-3" style={{ marginTop: 0 }}>
-            <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900">Categorias</h2>
-            <a
-              onClick={() => {
-                if (onOpenDrawer) onOpenDrawer();
-                else onNavigate('catalog');
-              }}
-              className="text-xs text-[#aa820a] font-bold hover:underline cursor-pointer"
-            >
-              Ver todas
-            </a>
-          </div>
+          {/* 3. SEÇÃO CATEGORIAS (Dinâmico: exibe apenas categorias reais vindas do ERP Uniplus) */}
+          {groups.length > 0 && (
+            <>
+              <div className="secao flex items-center justify-between mb-3" style={{ marginTop: 0 }}>
+                <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900">Categorias</h2>
+                <a
+                  onClick={() => {
+                    if (onOpenDrawer) onOpenDrawer();
+                    else onNavigate('catalog');
+                  }}
+                  className="text-xs text-[#aa820a] font-bold hover:underline cursor-pointer"
+                >
+                  Ver todas
+                </a>
+              </div>
 
-          {/* CHIPS DE CATEGORIAS COM SCROLL SUAVE */}
-          <div
-            ref={chipsRef}
-            onMouseDown={handleMouseDown}
-            onMouseLeave={handleMouseLeaveOrUp}
-            onMouseUp={handleMouseLeaveOrUp}
-            onMouseMove={handleMouseMove}
-            className="chips flex gap-2 overflow-x-auto pb-1 mb-7 scroll-smooth select-none cursor-grab active:cursor-grabbing no-scrollbar"
-            id="homeCats"
-            style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
-            {groups.map((g) => (
-              <button
-                key={g.grupo}
-                onClick={() => onNavigate('catalog', { grupo: g.grupo })}
-                className="chip inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-slate-200/90 bg-white text-slate-800 text-xs font-semibold hover:border-[#d4af37] hover:bg-slate-50 hover:text-slate-950 active:scale-95 transition-all flex-shrink-0 cursor-pointer shadow-sm group whitespace-nowrap"
+              {/* CHIPS DE CATEGORIAS COM SCROLL SUAVE */}
+              <div
+                ref={chipsRef}
+                onMouseDown={handleMouseDown}
+                onMouseLeave={handleMouseLeaveOrUp}
+                onMouseUp={handleMouseLeaveOrUp}
+                onMouseMove={handleMouseMove}
+                className="chips flex gap-2 overflow-x-auto pb-1 mb-7 scroll-smooth select-none cursor-grab active:cursor-grabbing no-scrollbar"
+                id="homeCats"
+                style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
-                <span className="ci text-[#aa820a] group-hover:scale-110 transition-transform">
-                  {renderCategoryIcon(g.grupo)}
-                </span>
-                <span className="leading-none font-semibold uppercase tracking-tight">{g.grupo}</span>
-                <small className="text-[10px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 leading-none">
-                  {g.com_saldo}
-                </small>
-              </button>
-            ))}
-          </div>
+                {groups.map((g) => (
+                  <button
+                    key={g.grupo}
+                    onClick={() => onNavigate('catalog', { grupo: g.grupo })}
+                    className="chip inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-slate-200/90 bg-white text-slate-800 text-xs font-semibold hover:border-[#d4af37] hover:bg-slate-50 hover:text-slate-950 active:scale-95 transition-all flex-shrink-0 cursor-pointer shadow-sm group whitespace-nowrap"
+                  >
+                    <span className="ci text-[#aa820a] group-hover:scale-110 transition-transform">
+                      {renderCategoryIcon(g.grupo)}
+                    </span>
+                    <span className="leading-none font-semibold uppercase tracking-tight">{g.grupo}</span>
+                    <small className="text-[10px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 leading-none">
+                      {g.com_saldo}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
 

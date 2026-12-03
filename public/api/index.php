@@ -971,7 +971,7 @@ if ($route === 'grupos') {
 
     if ($db) {
         try {
-            $stmt = $db->query("SELECT grupo, COUNT(*) as qtd, SUM(CASE WHEN estoque > 0 THEN 1 ELSE 0 END) as com_saldo FROM produtos WHERE ativo = 1 AND grupo IS NOT NULL AND grupo <> '' GROUP BY grupo ORDER BY grupo ASC");
+            $stmt = $db->query("SELECT grupo, COUNT(*) as qtd, SUM(CASE WHEN estoque > 0 THEN 1 ELSE 0 END) as com_saldo FROM produtos WHERE ativo = 1 AND grupo IS NOT NULL AND grupo <> '' GROUP BY grupo ORDER BY qtd DESC, grupo ASC");
             $dbGrupos = $stmt->fetchAll();
             $idx = 1;
             foreach ($dbGrupos as $dg) {
