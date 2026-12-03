@@ -6,7 +6,7 @@
 
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key, apikey");
+header("Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key, apikey, X-Sync-Token");
 header("Content-Type: application/json; charset=UTF-8");
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -658,6 +658,46 @@ if (($route === 'uniplus/locais-estoque' || $route === 'oniplus/locais-estoque')
         'ok' => true,
         'locais_estoque' => uniplusExtractList($resLocais['data'])
     ]);
+    exit;
+}
+
+// Rotas do Agente Sincronizador Local (Ponte Yoda LAN 192.168.15.210:8443 -> Locaweb)
+if (($route === 'uniplus/sync-push' || $route === 'oniplus/sync-push') && $method === 'POST') {
+    if (!uniplusVerifyAgentToken($body)) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'erro' => 'Token X-Sync-Token inválido.']);
+        exit;
+    }
+    $resPush = uniplusProcessSyncPush($db, $body);
+    if (!$resPush['ok']) {
+        http_response_code(400);
+    }
+    echo json_encode($resPush);
+    exit;
+}
+
+if (($route === 'uniplus/pedidos-pendentes' || $route === 'oniplus/pedidos-pendentes') && $method === 'GET') {
+    if (!uniplusVerifyAgentToken()) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'erro' => 'Token X-Sync-Token inválido.']);
+        exit;
+    }
+    echo json_encode(uniplusListPendingOrders($db));
+    exit;
+}
+
+if (($route === 'uniplus/pedido-sincronizado' || $route === 'oniplus/pedido-sincronizado') && $method === 'POST') {
+    if (!uniplusVerifyAgentToken($body)) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'erro' => 'Token X-Sync-Token inválido.']);
+        exit;
+    }
+    echo json_encode(uniplusMarkOrderSynced(
+        $db,
+        $body['pedido_id'] ?? '',
+        $body['codigo_dav_uniplus'] ?? null,
+        $body['erro'] ?? null
+    ));
     exit;
 }
 

@@ -44,7 +44,7 @@ define('CARVALIMA_CEP_ORIGEM', '78132500');         // Sede Várzea Grande - MT
 // (Também pode ser configurado diretamente no Painel Admin -> Configurações -> ERP Uniplus)
 // ----------------------------------------------------
 define('UNIPLUS_AMBIENTE', 'yoda'); // 'yoda' (Uniplus Desktop porta 8443) ou 'web' (Uniplus Web Nuvem)
-define('UNIPLUS_ENDPOINT', 'https://localhost:8443'); // No servidor Locaweb, use https://IP_OU_DDNS_DA_EMPRESA:8443
+define('UNIPLUS_ENDPOINT', 'https://192.168.15.210:8443'); // Servidor Yoda local (sincronizado via Agente Local uniplus-agent)
 define('UNIPLUS_AUTH_CODE', 'dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50'); // Chave fixa oficial do Uniplus Desktop (Yoda)
 define('UNIPLUS_CONTA', '');       // Usado apenas no Uniplus Web (client_id)
 define('UNIPLUS_CHAVE_ACESSO', '');// Usado apenas no Uniplus Web (client_secret)

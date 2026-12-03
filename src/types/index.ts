@@ -219,6 +219,7 @@ export interface OniPlusConfig {
   enviar_pedidos_auto: boolean;
   ultima_sincronizacao?: string;
   total_sincronizados?: number;
+  agente_origem?: string;
 }
 
 export interface PaymentApiConfig {

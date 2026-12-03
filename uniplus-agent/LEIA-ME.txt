@@ -1,0 +1,42 @@
+====================================================================
+  TudoParts & Cia · Agente Sincronizador Local (Uniplus Yoda)
+====================================================================
+
+Este agente roda em qualquer computador da rede local da empresa
+(preferencialmente no proprio servidor 192.168.15.210) e sincroniza:
+  - Produtos (nome, codigo, referencia, unidade de medida, preco, grupo)
+  - Saldos em estoque (/public-api/v2/saldo-estoque)
+  - Espelho exclusivo (remove da loja itens excluidos no Uniplus)
+  - (Opcional) Envio de novos pedidos da loja como DAV no Yoda
+
+NAO PRECISA instalar Python, Node nem abrir portas no roteador!
+Funciona nativamente no Windows via PowerShell.
+
+--------------------------------------------------------------------
+COMO INSTALAR EM 3 PASSOS
+--------------------------------------------------------------------
+1. Copie esta pasta inteira ("uniplus-agent") para o servidor
+   192.168.15.210 (por exemplo, em C:\TudoParts-Agent\).
+
+2. De um duplo clique em "executar_agora.bat" para fazer a
+   primeira sincronizacao e conferir na tela se conectou ao
+   Yoda (https://192.168.15.210:8443) e enviou os produtos para
+   https://tudopartsecia.com.br.
+
+3. Se deu tudo certo, clique com o botao direito em
+   "instalar_agendamento.bat" -> "Executar como administrador".
+   Pronto! O Windows vai sincronizar automaticamente a cada 10 min
+   em segundo plano.
+
+--------------------------------------------------------------------
+CONFIGURACOES (no topo do arquivo sync_yoda.ps1)
+--------------------------------------------------------------------
+- $YodaUrl          = "https://192.168.15.210:8443"
+- $YodaAuth         = "dW5pcGx1czpsNGd0cjFjazJyc3ByM25nY2wzZW50"
+- $LojaApiUrl       = "https://tudopartsecia.com.br/api/v1"
+- $SyncToken        = "tp_uniplus_sync_2026"
+- $FilialId         = "1"
+- $EnviarPedidosDav = $false  (altere para $true quando quiser que
+                               os pedidos da loja gerem DAV no Yoda)
+
+Os logs de cada execucao ficam salvos em: logs\sync.log

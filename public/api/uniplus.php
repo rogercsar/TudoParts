@@ -752,6 +752,9 @@ function uniplusEnviarPedidoDav($db, $cfg, $pedido) {
     if (empty($cfg['ativo']) || empty($cfg['endpoint'])) {
         return ['ok' => false, 'skipped' => true, 'mensagem' => 'Integração Uniplus desativada.'];
     }
+    if (uniplusIsPrivateEndpoint($cfg['endpoint'])) {
+        return ['ok' => false, 'skipped' => true, 'mensagem' => 'Endpoint em rede local — o Agente Local Yoda fará o envio do DAV automaticamente.'];
+    }
 
     $cliente = is_array($pedido['cliente'] ?? null) ? $pedido['cliente'] : [];
     $docLimpo = preg_replace('/\D/', '', (string)($cliente['cnpj'] ?? $cliente['documento'] ?? ''));
@@ -975,7 +978,7 @@ function uniplusLancarSaldoEstoque($db, $cfg, $saldoData) {
  * Em caso de indisponibilidade momentânea do ERP (timeout/rede), faz fail-open para não travar a venda.
  */
 function uniplusValidarEstoqueItens($db, $cfg, $itens) {
-    if (empty($cfg['ativo']) || empty($cfg['sincronizar_estoque']) || empty($cfg['endpoint']) || !is_array($itens) || empty($itens)) {
+    if (empty($cfg['ativo']) || empty($cfg['sincronizar_estoque']) || empty($cfg['endpoint']) || uniplusIsPrivateEndpoint($cfg['endpoint']) || !is_array($itens) || empty($itens)) {
         return [
             'ok' => true,
             'validado_ao_vivo' => false,
@@ -1058,5 +1061,370 @@ function uniplusValidarEstoqueItens($db, $cfg, $itens) {
         'indisponiveis' => [],
         'saldos' => $saldos
     ];
+}
+
+/**
+ * Verifica se o endpoint configurado é um IP de rede local/privada (ex: 192.168.x.x, localhost).
+ * Nesse caso, o servidor da Locaweb não tenta conectar diretamente (evita timeout de 8s no checkout),
+ * delegando a sincronização ao Agente Local rodando na rede da empresa.
+ */
+function uniplusIsPrivateEndpoint($endpoint) {
+    $host = parse_url((string)$endpoint, PHP_URL_HOST);
+    if (!$host) return false;
+    $hostLower = strtolower($host);
+    if ($hostLower === 'localhost' || $hostLower === '127.0.0.1' || $hostLower === '::1') {
+        return true;
+    }
+    if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        return !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    }
+    return false;
+}
+
+/**
+ * Valida o token secreto enviado pelo Agente Local (header X-Sync-Token, query ?token= ou body.token).
+ */
+function uniplusVerifyAgentToken($body = []) {
+    $expected = defined('UNIPLUS_CRON_TOKEN') ? UNIPLUS_CRON_TOKEN : 'tp_uniplus_sync_2026';
+    $received = $_SERVER['HTTP_X_SYNC_TOKEN'] ?? $_GET['token'] ?? ($body['token'] ?? '');
+    return (!empty($expected) && is_string($received) && hash_equals($expected, trim($received)));
+}
+
+/**
+ * Recebe lotes de produtos/saldos enviados pelo Agente Local (`192.168.15.210` -> Locaweb)
+ * e espelha no banco MySQL da loja mantendo apenas produtos oficiais do Uniplus.
+ */
+function uniplusProcessSyncPush($db, $payload) {
+    if (!$db) {
+        return ['ok' => false, 'erro' => 'Banco de dados MySQL não conectado na Locaweb.'];
+    }
+
+    $cfg = uniplusGetConfig($db);
+    $syncPrecos = isset($cfg['sincronizar_precos']) ? (bool)$cfg['sincronizar_precos'] : true;
+    $syncEstoque = isset($cfg['sincronizar_estoque']) ? (bool)$cfg['sincronizar_estoque'] : true;
+    $importarNovos = isset($cfg['importar_novos_produtos']) ? (bool)$cfg['importar_novos_produtos'] : true;
+
+    $produtos = is_array($payload['produtos'] ?? null) ? $payload['produtos'] : [];
+    $saldosMap = is_array($payload['saldos'] ?? null) ? $payload['saldos'] : [];
+    $gruposMap = is_array($payload['grupos'] ?? null) ? $payload['grupos'] : [];
+    $filialConfigLimpa = preg_replace('/\D/', '', (string)($payload['filial_id'] ?? $cfg['filial_id'] ?? '1'));
+    $finalizar = !empty($payload['finalizar']);
+    $todosCodigos = is_array($payload['todos_codigos'] ?? null) ? $payload['todos_codigos'] : [];
+    $agenteOrigem = trim((string)($payload['agente_origem'] ?? 'Agente Local Yoda'));
+
+    // Garante coluna unidade_medida
+    try {
+        $colCheck = $db->query("SHOW COLUMNS FROM produtos LIKE 'unidade_medida'");
+        if (!$colCheck->fetch()) {
+            $db->exec("ALTER TABLE produtos ADD COLUMN unidade_medida VARCHAR(20) NOT NULL DEFAULT 'UN' AFTER grupo");
+        }
+    } catch (Exception $e) {
+        error_log('Uniplus push ensure unidade_medida: ' . $e->getMessage());
+    }
+
+    $existentes = [];
+    $stmtEx = $db->query("SELECT codigo, preco, estoque, imagem_url, fotos FROM produtos");
+    foreach ($stmtEx->fetchAll() as $row) {
+        $existentes[trim((string)$row['codigo'])] = $row;
+    }
+
+    $stmtInsert = $db->prepare("
+        INSERT INTO produtos
+            (id, codigo, part_number, nome, grupo, unidade_medida, preco, estoque, fotos, imagem_url, tags, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, observacao_catalogo, ativo)
+        VALUES
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+
+    $novos = 0;
+    $atualizados = 0;
+    $ignorados = 0;
+
+    foreach ($produtos as $p) {
+        if (!is_array($p)) continue;
+        $codigo = trim((string)($p['codigo'] ?? ''));
+        $nome = trim((string)($p['nome'] ?? ''));
+        if ($codigo === '' || $nome === '') {
+            $ignorados++;
+            continue;
+        }
+
+        // Preço por filial (`precos[]`) ou `preco` raiz
+        $preco = isset($p['preco']) ? floatval($p['preco']) : 0.0;
+        if (!empty($p['precos']) && is_array($p['precos']) && $filialConfigLimpa !== '') {
+            foreach ($p['precos'] as $pf) {
+                $pfFilial = preg_replace('/\D/', '', (string)($pf['filial'] ?? ''));
+                if ($pfFilial === $filialConfigLimpa && isset($pf['preco']) && floatval($pf['preco']) > 0) {
+                    $preco = floatval($pf['preco']);
+                    break;
+                }
+            }
+        }
+
+        $ean = trim((string)($p['ean'] ?? $p['codigoBarras'] ?? ''));
+        $partNumber = trim((string)($p['referencia'] ?? $p['codigoFabricante'] ?? $p['partNumber'] ?? $codigo));
+        $unidadeMedida = strtoupper(substr(trim((string)($p['unidadeMedida'] ?? 'UN')), 0, 20));
+        if ($unidadeMedida === '') $unidadeMedida = 'UN';
+        $pesoKg = floatval($p['pesoShop'] ?? $p['peso'] ?? $p['pesoBruto'] ?? $p['pesoLiquido'] ?? 0);
+        $alturaCm = floatval($p['alturaShop'] ?? $p['altura'] ?? 0);
+        $larguraCm = floatval($p['larguraShop'] ?? $p['largura'] ?? 0);
+        $comprimentoCm = floatval($p['comprimentoShop'] ?? $p['comprimento'] ?? 0);
+        $fabricante = trim((string)($p['nomeFornecedor'] ?? $p['marca'] ?? $p['nomeMarca'] ?? $p['fabricante'] ?? ''));
+        $observacao = trim((string)($p['descricaoShop'] ?? $p['infoShop'] ?? $p['observacao'] ?? $p['informacaoAdicional'] ?? ''));
+
+        $grupoCodigo = (string)($p['codigoGrupoProduto'] ?? $p['idGrupoProduto'] ?? $p['codigoGrupo'] ?? $p['idGrupo'] ?? '');
+        $grupoNome = trim((string)($p['categoriaEcommerce']['nome'] ?? $p['nomeGrupoProduto'] ?? ($gruposMap[$grupoCodigo] ?? '') ?? $p['nomeGrupo'] ?? ''));
+        if ($grupoNome === '') $grupoNome = 'GERAL';
+
+        $fotosUniplus = [];
+        if (!empty($p['caminhoImagem']) && filter_var($p['caminhoImagem'], FILTER_VALIDATE_URL)) {
+            $fotosUniplus[] = $p['caminhoImagem'];
+        }
+        if (!empty($p['imagens']) && is_array($p['imagens'])) {
+            foreach ($p['imagens'] as $imgObj) {
+                $imgUrl = trim((string)($imgObj['caminhoImagem'] ?? ''));
+                if ($imgUrl !== '' && filter_var($imgUrl, FILTER_VALIDATE_URL) && !in_array($imgUrl, $fotosUniplus)) {
+                    $fotosUniplus[] = $imgUrl;
+                }
+            }
+        }
+        $fotosUniplus = array_slice($fotosUniplus, 0, 3);
+        $imagemPrincipal = $fotosUniplus[0] ?? '';
+
+        $tagsUniplus = [];
+        if (!empty($p['tags']) && is_array($p['tags'])) {
+            foreach ($p['tags'] as $tg) {
+                $tgName = trim((string)($tg['name'] ?? $tg['nome'] ?? ''));
+                if ($tgName !== '') $tagsUniplus[] = $tgName;
+            }
+        }
+
+        $ativo = 1;
+        if (isset($p['inativo']) && ($p['inativo'] === true || intval($p['inativo']) === 1 || $p['inativo'] === 'S')) {
+            $ativo = 0;
+        } elseif (isset($p['status']) && in_array(strtoupper((string)$p['status']), ['I', 'INATIVO', '0'])) {
+            $ativo = 0;
+        }
+
+        $estoque = null;
+        if (array_key_exists($codigo, $saldosMap)) {
+            $estoque = max(0, intval(round(floatval($saldosMap[$codigo]))));
+        } elseif (isset($p['saldo']) || isset($p['estoque'])) {
+            $estoque = max(0, intval(round(floatval($p['saldo'] ?? $p['estoque']))));
+        }
+
+        if (isset($existentes[$codigo])) {
+            $sets = ['nome = ?', 'grupo = ?', 'unidade_medida = ?', 'ean = ?', 'ativo = ?'];
+            $vals = [$nome, $grupoNome, $unidadeMedida, $ean, $ativo];
+
+            if ($partNumber !== '') {
+                $sets[] = 'part_number = COALESCE(NULLIF(part_number, ""), ?)';
+                $vals[] = $partNumber;
+            }
+            if ($pesoKg > 0) {
+                $sets[] = 'peso_kg = ?';
+                $vals[] = $pesoKg;
+            }
+            if ($alturaCm > 0) {
+                $sets[] = 'altura_cm = ?';
+                $vals[] = $alturaCm;
+            }
+            if ($larguraCm > 0) {
+                $sets[] = 'largura_cm = ?';
+                $vals[] = $larguraCm;
+            }
+            if ($comprimentoCm > 0) {
+                $sets[] = 'comprimento_cm = ?';
+                $vals[] = $comprimentoCm;
+            }
+            if ($syncPrecos && $preco > 0) {
+                $sets[] = 'preco = ?';
+                $vals[] = $preco;
+            }
+            if ($syncEstoque && $estoque !== null) {
+                $sets[] = 'estoque = ?';
+                $vals[] = $estoque;
+            }
+            if ($imagemPrincipal !== '' && empty($existentes[$codigo]['imagem_url'])) {
+                $sets[] = 'imagem_url = ?';
+                $vals[] = $imagemPrincipal;
+                $sets[] = 'fotos = ?';
+                $vals[] = json_encode($fotosUniplus);
+            }
+
+            $vals[] = $codigo;
+            $stmtUpd = $db->prepare('UPDATE produtos SET ' . implode(', ', $sets) . ' WHERE codigo = ?');
+            $stmtUpd->execute($vals);
+            $atualizados++;
+        } elseif ($importarNovos) {
+            $stmtInsert->execute([
+                $codigo,
+                $codigo,
+                $partNumber,
+                $nome,
+                $grupoNome,
+                $unidadeMedida,
+                $preco,
+                $estoque !== null ? $estoque : 0,
+                json_encode($fotosUniplus),
+                $imagemPrincipal,
+                json_encode($tagsUniplus),
+                $ean,
+                $alturaCm,
+                $larguraCm,
+                $comprimentoCm,
+                $pesoKg,
+                $fabricante,
+                $observacao,
+                $ativo
+            ]);
+            $existentes[$codigo] = ['codigo' => $codigo, 'preco' => $preco, 'estoque' => $estoque ?? 0, 'imagem_url' => $imagemPrincipal];
+            $novos++;
+        } else {
+            $ignorados++;
+        }
+    }
+
+    // No último lote (finalizar = true), remove do MySQL itens que não existem mais no Uniplus (espelho exclusivo)
+    $removidos = 0;
+    if ($finalizar && !empty($todosCodigos)) {
+        $validSet = [];
+        foreach ($todosCodigos as $c) {
+            $cClean = trim((string)$c);
+            if ($cClean !== '') $validSet[$cClean] = true;
+        }
+        if (!empty($validSet)) {
+            $stmtAll = $db->query("SELECT codigo FROM produtos");
+            foreach ($stmtAll->fetchAll() as $r) {
+                $codLocal = trim((string)$r['codigo']);
+                if (!isset($validSet[$codLocal])) {
+                    $stmtDel = $db->prepare("DELETE FROM produtos WHERE codigo = ?");
+                    $stmtDel->execute([$codLocal]);
+                    $removidos++;
+                }
+            }
+        }
+    }
+
+    // Atualiza metadados/heartbeat do Agente Local na tabela config
+    if ($finalizar || count($produtos) > 0) {
+        try {
+            $totalBanco = intval($db->query("SELECT COUNT(*) FROM produtos")->fetchColumn());
+            $stmtCfg = $db->query("SELECT dados FROM config WHERE id = 'config_principal' LIMIT 1");
+            $rowCfg = $stmtCfg->fetch();
+            $savedCfg = ($rowCfg && !empty($rowCfg['dados'])) ? (json_decode($rowCfg['dados'], true) ?: []) : [];
+            if (!isset($savedCfg['oniplus']) || !is_array($savedCfg['oniplus'])) {
+                $savedCfg['oniplus'] = $cfg;
+            }
+            $savedCfg['oniplus']['ativo'] = true;
+            $savedCfg['oniplus']['ambiente'] = 'yoda';
+            $savedCfg['oniplus']['ultima_sincronizacao'] = date('c');
+            $savedCfg['oniplus']['total_sincronizados'] = $totalBanco;
+            $savedCfg['oniplus']['agente_origem'] = $agenteOrigem;
+            $stmtSave = $db->prepare("INSERT INTO config (id, dados) VALUES ('config_principal', ?) ON DUPLICATE KEY UPDATE dados = VALUES(dados)");
+            $stmtSave->execute([json_encode($savedCfg)]);
+        } catch (Exception $e) {
+            error_log('Uniplus push metadata update: ' . $e->getMessage());
+        }
+    }
+
+    return [
+        'ok' => true,
+        'novos' => $novos,
+        'atualizados' => $atualizados,
+        'removidos' => $removidos,
+        'ignorados' => $ignorados,
+        'finalizado' => $finalizar,
+        'recebido_em' => date('c')
+    ];
+}
+
+/**
+ * Lista pedidos recentes da loja ainda não transmitidos como DAV para o Uniplus (usado pelo Agente Local).
+ */
+function uniplusListPendingOrders($db) {
+    if (!$db) {
+        return ['ok' => false, 'erro' => 'MySQL não conectado.', 'pedidos' => []];
+    }
+
+    $syncMap = [];
+    try {
+        $stmtM = $db->query("SELECT dados FROM config WHERE id = 'uniplus_pedidos_sync' LIMIT 1");
+        $rowM = $stmtM->fetch();
+        if ($rowM && !empty($rowM['dados'])) {
+            $syncMap = json_decode($rowM['dados'], true) ?: [];
+        }
+    } catch (Exception $e) {
+    }
+
+    $stmt = $db->query("SELECT * FROM pedidos WHERE status NOT IN ('cancelado') ORDER BY criado_em DESC LIMIT 50");
+    $pendentes = [];
+    foreach ($stmt->fetchAll() as $p) {
+        $pid = (string)$p['id'];
+        if (!empty($syncMap[$pid]['enviado'])) continue;
+
+        $p['total'] = floatval($p['total']);
+        $p['qtd_itens'] = intval($p['qtd_itens']);
+        $p['cliente'] = json_decode($p['cliente'] ?: '{}', true) ?: [];
+        $p['frete'] = json_decode($p['frete'] ?: '{}', true) ?: [];
+        $p['entrega'] = json_decode($p['entrega'] ?: '{}', true) ?: null;
+        $p['pagamento'] = json_decode($p['pagamento'] ?: '{}', true) ?: null;
+        $p['itens'] = json_decode($p['itens'] ?: '[]', true) ?: [];
+        $pendentes[] = $p;
+    }
+
+    return ['ok' => true, 'pedidos' => $pendentes];
+}
+
+/**
+ * Marca um pedido da loja como transmitido ao Uniplus pelo Agente Local (registra código do DAV gerado).
+ */
+function uniplusMarkOrderSynced($db, $pedidoId, $codigoDavUniplus = null, $erro = null) {
+    if (!$db || empty($pedidoId)) {
+        return ['ok' => false, 'erro' => 'ID do pedido ausente ou MySQL desconectado.'];
+    }
+
+    $syncMap = [];
+    try {
+        $stmtM = $db->query("SELECT dados FROM config WHERE id = 'uniplus_pedidos_sync' LIMIT 1");
+        $rowM = $stmtM->fetch();
+        if ($rowM && !empty($rowM['dados'])) {
+            $syncMap = json_decode($rowM['dados'], true) ?: [];
+        }
+    } catch (Exception $e) {
+    }
+
+    $pid = (string)$pedidoId;
+    $syncMap[$pid] = [
+        'enviado' => empty($erro),
+        'codigo_dav_uniplus' => $codigoDavUniplus,
+        'erro' => $erro,
+        'atualizado_em' => date('c')
+    ];
+
+    $stmtSave = $db->prepare("INSERT INTO config (id, dados) VALUES ('uniplus_pedidos_sync', ?) ON DUPLICATE KEY UPDATE dados = VALUES(dados)");
+    $stmtSave->execute([json_encode($syncMap)]);
+
+    // Se sucesso, registra também na linha do tempo (`etapas`) do pedido
+    if (empty($erro)) {
+        try {
+            $stmtP = $db->prepare("SELECT etapas FROM pedidos WHERE id = ? LIMIT 1");
+            $stmtP->execute([$pid]);
+            $rowP = $stmtP->fetch();
+            if ($rowP) {
+                $etapas = json_decode($rowP['etapas'] ?: '[]', true) ?: [];
+                $rotuloDav = $codigoDavUniplus ? "DAV #{$codigoDavUniplus} integrado ao ERP Uniplus" : "Pedido integrado ao ERP Uniplus";
+                $etapas[] = [
+                    'titulo' => $rotuloDav,
+                    'data' => date('d/m/Y H:i'),
+                    'concluido' => true
+                ];
+                $stmtUpd = $db->prepare("UPDATE pedidos SET etapas = ? WHERE id = ?");
+                $stmtUpd->execute([json_encode($etapas), $pid]);
+            }
+        } catch (Exception $e) {
+        }
+    }
+
+    return ['ok' => true, 'pedido_id' => $pid, 'codigo_dav_uniplus' => $codigoDavUniplus];
 }
 
