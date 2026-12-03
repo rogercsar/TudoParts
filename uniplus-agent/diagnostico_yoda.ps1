@@ -72,14 +72,22 @@ try {
 
 $codManual = Read-Host "`nDigite um codigo de produto que voce sabe ter saldo > 0 no Uniplus (ou pressione Enter para testar apenas os codigos de amostra)"
 if (-not [string]::IsNullOrWhiteSpace($codManual)) {
-    $codigosTeste = @($codManual.Trim()) + $codigosTeste
+    $c = $codManual.Trim()
+    $codigosTeste = @($c) + @($codigosTeste | Where-Object { $_ -ne $c })
 }
 
-foreach ($cod in $codigosTeste) {
-    Try-Get "V1 saldo-estoque ?produto=$cod" "/public-api/v1/saldo-estoque?produto=$cod"
-    Try-Get "V1 saldo-estoque ?produto=$cod&filial=1" "/public-api/v1/saldo-estoque?produto=$cod&filial=1"
-    Try-Get "Commons saldoestoque ?produto=$cod" "/public-api/v1/commons/saldoestoque?idproduto=$cod"
+foreach ($cod in ($codigosTeste | Select-Object -First 2)) {
+    Try-Get "Produto $cod (completo para ver precos/filiais)" "/public-api/v1/produtos?codigo.eq=$cod"
+    foreach ($f in @("", "1", "6", "7", "10")) {
+        $q = if ($f -eq "") { "?produto=$cod" } else { "?produto=$cod&filial=$f" }
+        Try-Get "V1 saldo-estoque ($q)" "/public-api/v1/saldo-estoque$q"
+    }
+    foreach ($loc in @("11", "12", "15")) {
+        Try-Get "V1 saldo-estoque (?produto=$cod&localEstoque=$loc)" "/public-api/v1/saldo-estoque?produto=$cod&localEstoque=$loc"
+    }
 }
 
 Try-Get "4) Saldo v2 sem filtro" "/public-api/v2/saldo-estoque?offset=0&limit=5"
-Try-Get "5) V2 saldo-estoque com filial=1" "/public-api/v2/saldo-estoque?filial=1&offset=0&limit=5"
+Try-Get "5) V2 saldo-estoque filial=6" "/public-api/v2/saldo-estoque?filial=6&offset=0&limit=5"
+Try-Get "6) V2 saldo-estoque filial=10" "/public-api/v2/saldo-estoque?filial=10&offset=0&limit=5"
+Try-Get "7) V2 saldo-estoque localEstoque=15" "/public-api/v2/saldo-estoque?localEstoque=15&offset=0&limit=5"
