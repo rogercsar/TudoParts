@@ -1091,6 +1091,24 @@ function uniplusVerifyAgentToken($body = []) {
 }
 
 /**
+ * Corrige strings UTF-8 que chegaram duplamente codificadas via ISO-8859-1 (ex: "SEGURAN\u00c3\u0087A" -> "SEGURANÇA", "Â´PARAFUSO" -> "´PARAFUSO")
+ */
+function uniplusFixMojibake($str) {
+    $str = (string)$str;
+    if ($str === '' || !function_exists('mb_convert_encoding') || !function_exists('mb_check_encoding')) {
+        return $str;
+    }
+    if (!preg_match('/[\x{00C2}\x{00C3}][\x{0080}-\x{00BF}]/u', $str)) {
+        return $str;
+    }
+    $fixed = preg_replace_callback('/([\x{00C2}\x{00C3}][\x{0080}-\x{00BF}])/u', function ($m) {
+        $bytes = mb_convert_encoding($m[1], 'ISO-8859-1', 'UTF-8');
+        return ($bytes !== false && mb_check_encoding($bytes, 'UTF-8')) ? $bytes : $m[1];
+    }, $str);
+    return is_string($fixed) ? $fixed : $str;
+}
+
+/**
  * Recebe lotes de produtos/saldos enviados pelo Agente Local (`192.168.15.210` -> Locaweb)
  * e espelha no banco MySQL da loja mantendo apenas produtos oficiais do Uniplus.
  */
@@ -1148,7 +1166,7 @@ function uniplusProcessSyncPush($db, $payload) {
     foreach ($produtos as $p) {
         if (!is_array($p)) continue;
         $codigo = trim((string)($p['codigo'] ?? ''));
-        $nome = trim((string)($p['nome'] ?? ''));
+        $nome = uniplusFixMojibake(trim((string)($p['nome'] ?? '')));
         if ($codigo === '' || $nome === '') {
             $ignorados++;
             continue;
@@ -1167,18 +1185,18 @@ function uniplusProcessSyncPush($db, $payload) {
         }
 
         $ean = trim((string)($p['ean'] ?? $p['codigoBarras'] ?? ''));
-        $partNumber = trim((string)($p['referencia'] ?? $p['codigoFabricante'] ?? $p['partNumber'] ?? $codigo));
+        $partNumber = uniplusFixMojibake(trim((string)($p['referencia'] ?? $p['codigoFabricante'] ?? $p['partNumber'] ?? $codigo)));
         $unidadeMedida = strtoupper(substr(trim((string)($p['unidadeMedida'] ?? 'UN')), 0, 20));
         if ($unidadeMedida === '') $unidadeMedida = 'UN';
         $pesoKg = floatval($p['pesoShop'] ?? $p['peso'] ?? $p['pesoBruto'] ?? $p['pesoLiquido'] ?? 0);
         $alturaCm = floatval($p['alturaShop'] ?? $p['altura'] ?? 0);
         $larguraCm = floatval($p['larguraShop'] ?? $p['largura'] ?? 0);
         $comprimentoCm = floatval($p['comprimentoShop'] ?? $p['comprimento'] ?? 0);
-        $fabricante = trim((string)($p['nomeFornecedor'] ?? $p['marca'] ?? $p['nomeMarca'] ?? $p['fabricante'] ?? ''));
-        $observacao = trim((string)($p['descricaoShop'] ?? $p['infoShop'] ?? $p['observacao'] ?? $p['informacaoAdicional'] ?? ''));
+        $fabricante = uniplusFixMojibake(trim((string)($p['nomeFornecedor'] ?? $p['marca'] ?? $p['nomeMarca'] ?? $p['fabricante'] ?? '')));
+        $observacao = uniplusFixMojibake(trim((string)($p['descricaoShop'] ?? $p['infoShop'] ?? $p['observacao'] ?? $p['informacaoAdicional'] ?? '')));
 
         $grupoCodigo = (string)($p['codigoGrupoProduto'] ?? $p['idGrupoProduto'] ?? $p['codigoGrupo'] ?? $p['idGrupo'] ?? '');
-        $grupoNome = trim((string)($p['categoriaEcommerce']['nome'] ?? $p['nomeGrupoProduto'] ?? ($gruposMap[$grupoCodigo] ?? '') ?? $p['nomeGrupo'] ?? ''));
+        $grupoNome = uniplusFixMojibake(trim((string)($p['categoriaEcommerce']['nome'] ?? $p['nomeGrupoProduto'] ?? ($gruposMap[$grupoCodigo] ?? '') ?? $p['nomeGrupo'] ?? '')));
         if ($grupoNome === '') $grupoNome = 'GERAL';
 
         $fotosUniplus = [];
