@@ -10,7 +10,7 @@ set "SCRIPT_PATH=%~dp0sync_yoda.ps1"
 set "TASK_NAME=TudoParts_Sync_Uniplus_Yoda"
 
 echo Registrando tarefa no Agendador de Tarefas do Windows...
-schtasks /Create /TN "%TASK_NAME%" /SC MINUTE /MO 10 /TR "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%SCRIPT_PATH%\"" /F
+schtasks /Create /TN "%TASK_NAME%" /SC MINUTE /MO 10 /TR "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%SCRIPT_PATH%\"" /RU SYSTEM /F
 
 if %errorlevel% equ 0 (
     echo.

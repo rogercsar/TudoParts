@@ -1108,8 +1108,14 @@ function uniplusProcessSyncPush($db, $payload) {
     $saldosMap = is_array($payload['saldos'] ?? null) ? $payload['saldos'] : [];
     $gruposMap = is_array($payload['grupos'] ?? null) ? $payload['grupos'] : [];
     $filialConfigLimpa = preg_replace('/\D/', '', (string)($payload['filial_id'] ?? $cfg['filial_id'] ?? '1'));
+    $inicio = !empty($payload['inicio']);
     $finalizar = !empty($payload['finalizar']);
+    $completo = !empty($payload['completo']);
     $todosCodigos = is_array($payload['todos_codigos'] ?? null) ? $payload['todos_codigos'] : [];
+    $syncMarker = trim((string)($payload['sync_marker'] ?? ''));
+    if ($inicio && $syncMarker === '') {
+        $syncMarker = date('Y-m-d H:i:s');
+    }
     $agenteOrigem = trim((string)($payload['agente_origem'] ?? 'Agente Local Yoda'));
 
     // Garante coluna unidade_medida
@@ -1130,9 +1136,9 @@ function uniplusProcessSyncPush($db, $payload) {
 
     $stmtInsert = $db->prepare("
         INSERT INTO produtos
-            (id, codigo, part_number, nome, grupo, unidade_medida, preco, estoque, fotos, imagem_url, tags, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, observacao_catalogo, ativo)
+            (id, codigo, part_number, nome, grupo, unidade_medida, preco, estoque, fotos, imagem_url, tags, ean, altura_cm, largura_cm, comprimento_cm, peso_kg, fabricante, observacao_catalogo, ativo, atualizado_em)
         VALUES
-            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
 
     $novos = 0;
@@ -1250,6 +1256,10 @@ function uniplusProcessSyncPush($db, $payload) {
                 $sets[] = 'fotos = ?';
                 $vals[] = json_encode($fotosUniplus);
             }
+            if ($syncMarker !== '') {
+                $sets[] = 'atualizado_em = ?';
+                $vals[] = $syncMarker;
+            }
 
             $vals[] = $codigo;
             $stmtUpd = $db->prepare('UPDATE produtos SET ' . implode(', ', $sets) . ' WHERE codigo = ?');
@@ -1275,7 +1285,8 @@ function uniplusProcessSyncPush($db, $payload) {
                 $pesoKg,
                 $fabricante,
                 $observacao,
-                $ativo
+                $ativo,
+                $syncMarker !== '' ? $syncMarker : date('Y-m-d H:i:s')
             ]);
             $existentes[$codigo] = ['codigo' => $codigo, 'preco' => $preco, 'estoque' => $estoque ?? 0, 'imagem_url' => $imagemPrincipal];
             $novos++;
@@ -1286,7 +1297,15 @@ function uniplusProcessSyncPush($db, $payload) {
 
     // No último lote (finalizar = true), remove do MySQL itens que não existem mais no Uniplus (espelho exclusivo)
     $removidos = 0;
-    if ($finalizar && !empty($todosCodigos)) {
+    if ($finalizar && $completo && $syncMarker !== '') {
+        try {
+            $stmtDelOld = $db->prepare("DELETE FROM produtos WHERE atualizado_em IS NULL OR atualizado_em <> ?");
+            $stmtDelOld->execute([$syncMarker]);
+            $removidos = $stmtDelOld->rowCount();
+        } catch (Exception $e) {
+            error_log('Uniplus prune by sync_marker: ' . $e->getMessage());
+        }
+    } elseif ($finalizar && !empty($todosCodigos)) {
         $validSet = [];
         foreach ($todosCodigos as $c) {
             $cClean = trim((string)$c);
@@ -1333,6 +1352,7 @@ function uniplusProcessSyncPush($db, $payload) {
         'atualizados' => $atualizados,
         'removidos' => $removidos,
         'ignorados' => $ignorados,
+        'sync_marker' => $syncMarker,
         'finalizado' => $finalizar,
         'recebido_em' => date('c')
     ];
