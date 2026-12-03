@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # TudoParts & Cia · Agente Sincronizador Local (Uniplus Desktop Yoda -> Locaweb)
 # ==============================================================================
 # Roda em qualquer PC/Servidor na rede interna da empresa (ex: 192.168.15.210)
@@ -88,10 +88,19 @@ function Invoke-YodaApi {
         if ($null -ne $BodyObj -and ($Method -eq "POST" -or $Method -eq "PUT")) {
             $jsonStr = $BodyObj | ConvertTo-Json -Depth 12 -Compress
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($jsonStr)
-            return Invoke-RestMethod -Uri $url -Method $Method -Headers $headers -ContentType "application/json; charset=utf-8" -Body $bytes -TimeoutSec 30
+            $resp = Invoke-WebRequest -Uri $url -Method $Method -Headers $headers -ContentType "application/json; charset=utf-8" -Body $bytes -UseBasicParsing -TimeoutSec 30
         } else {
-            return Invoke-RestMethod -Uri $url -Method $Method -Headers $headers -ContentType "application/json" -TimeoutSec 30
+            $resp = Invoke-WebRequest -Uri $url -Method $Method -Headers $headers -ContentType "application/json" -UseBasicParsing -TimeoutSec 30
         }
+        $rawBytes = $resp.RawContentStream.ToArray()
+        if ($rawBytes -and $rawBytes.Length -gt 0) {
+            $utf8Text = [System.Text.Encoding]::UTF8.GetString($rawBytes)
+            return ($utf8Text | ConvertFrom-Json)
+        }
+        if ($resp.Content) {
+            return ($resp.Content | ConvertFrom-Json)
+        }
+        return $null
     } catch {
         $statusCode = 0
         if ($_.Exception.Response) {
